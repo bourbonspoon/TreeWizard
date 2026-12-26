@@ -107,36 +107,35 @@ namespace TreeWizardDev
         static TreeDefinition Redwood() => new TreeDefinition
         {
             // A giant: a tall, straight, slowly tapering trunk, bare for the lower half, under a crown about 35 m
-            // across at its foot that narrows to the top. Its limbs carry whole foliage sprays several metres across,
-            // more and bigger on the long lower limbs (Follow Length), so neighbouring crowns close overhead with
-            // a couple of hundred cards rather than thousands of leaves.
+            // across at its foot. Lift the upper limbs and keep sprays on the shortest ones around the leader.
             trunk = new TrunkSettings
             {
                 height = 55f,
                 radius = 1.1f,
-                tipRadius = 0.06f,
+                tipRadius = 0.022f,
                 flare = 0.9f,
-                flareHeight = 0.05f,
-                crookedness = 0.03f,
-                segments = 28,
+                flareHeight = 0.078f,
+                crookedness = 0.052f,
+                segments = 47,
             },
             roots = new RootSettings { count = 8, radius = 0.45f },
             branchLevels = new[]
             {
                 new BranchLevelSettings
                 {
-                    count = 36, start = 0.5f, end = 0.95f,
-                    angle = 86f, angleVariance = 8f,
-                    length = 0.28f, lengthAtEnd = 0.06f, lengthVariance = 0.15f,
-                    radius = 0.3f, gravity = 0.2f, crookedness = 0.15f, segments = 6,
+                    count = 64, start = 0.425f, end = 0.998f,
+                    angle = 86f, angleVariance = 14f, tipLift = 0.58f,
+                    length = 0.285f, lengthAtEnd = 0.178f, lengthVariance = 0.28f,
+                    radius = 0.24f, gravity = 0.23f, crookedness = 0.255f, segments = 8,
                 },
             },
             leaves = new LeafSettings
             {
-                count = 8, start = 0.2f, size = 8f, sizeVariance = 0.3f, followLength = 1f, angle = 30f,
-                flatten = 0.6f, outward = 0.2f, canopyNormals = 0.8f,
+                count = 23, start = 0.12f, size = 4.45f, sizeVariance = 0.34f, followLength = 0.69f,
+                minimumCount = 8, angle = 46f, flatten = 0.34f, shape = LeafShape.Spray,
+                outward = 0.38f, canopyNormals = 0.64f,
             },
-            mesh = new MeshSettings { radialSegments = 12, minRadialSegments = 4 },
+            mesh = new MeshSettings { radialSegments = 28, minRadialSegments = 5, trunkTiles = 3, fluting = 0.82f },
         };
 
         static TreeDefinition Spruce() => new TreeDefinition

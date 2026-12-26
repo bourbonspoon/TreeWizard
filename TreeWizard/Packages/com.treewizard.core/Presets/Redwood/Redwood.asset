@@ -17,11 +17,11 @@ MonoBehaviour:
     trunk:
       height: 55
       radius: 1.1
-      tipRadius: 0.06
+      tipRadius: 0.022
       flare: 0.9
-      flareHeight: 0.05
-      crookedness: 0.03
-      segments: 28
+      flareHeight: 0.078
+      crookedness: 0.052
+      segments: 47
     roots:
       count: 8
       length: 4
@@ -31,36 +31,40 @@ MonoBehaviour:
       crookedness: 0.5
       segments: 6
     branchLevels:
-    - count: 36
-      start: 0.5
-      end: 0.95
+    - count: 64
+      start: 0.425
+      end: 0.998
       angle: 86
-      angleVariance: 8
+      angleVariance: 14
+      tipLift: 0.58
       flatten: 0
-      length: 0.28
-      lengthAtEnd: 0.06
-      lengthVariance: 0.15
-      radius: 0.3
-      gravity: 0.2
-      crookedness: 0.15
-      segments: 6
+      length: 0.285
+      lengthAtEnd: 0.178
+      lengthVariance: 0.28
+      radius: 0.24
+      gravity: 0.23
+      crookedness: 0.255
+      segments: 8
     leaves:
       enabled: 1
-      count: 8
-      start: 0.2
-      size: 8
-      sizeVariance: 0.3
-      followLength: 1
-      angle: 30
-      flatten: 0.6
-      shape: 0
-      outward: 0.2
-      canopyNormals: 0.8
+      count: 23
+      start: 0.12
+      size: 4.45
+      sizeVariance: 0.34
+      followLength: 0.69
+      minimumCount: 8
+      angle: 46
+      flatten: 0.34
+      shape: 2
+      outward: 0.38
+      canopyNormals: 0.64
       autumn: 0
       cellWeights: []
     mesh:
-      radialSegments: 12
-      minRadialSegments: 4
+      radialSegments: 28
+      minRadialSegments: 5
+      trunkTiles: 3
+      fluting: 0.82
   barkMaterial: {fileID: 2100000, guid: 7add7ba15dbf2407eac4882b09ac96bb, type: 2}
   leafMaterial: {fileID: 2100000, guid: 96e4e226706204d2e841979f314d4fc9, type: 2}
   leafAtlas: {fileID: 11400000, guid: 2f35f8032ace340c39cd4937d63afb6e, type: 2}

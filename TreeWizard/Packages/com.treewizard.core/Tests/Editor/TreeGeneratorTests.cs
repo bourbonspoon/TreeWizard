@@ -7,6 +7,65 @@ namespace TreeWizard.Editor.Tests
     public class TreeGeneratorTests
     {
         [Test]
+        public void CrownSettings_LiftShortLimbsAndKeepFoliageWithinBudget()
+        {
+            var def = new TreeDefinition
+            {
+                branchLevels = new[] { new BranchLevelSettings { count = 12, lengthAtEnd = 0.02f,
+                    angle = 90f, angleVariance = 0f, gravity = 0f, crookedness = 0f } },
+                leaves = { count = 6, followLength = 1f },
+            };
+            var flat = TreeSkeleton.Generate(def);
+            def.branchLevels[0].tipLift = 0.9f;
+            def.leaves.minimumCount = 4;
+            var lifted = TreeSkeleton.Generate(def);
+            var top = lifted.branches.Last().nodes[0];
+            var trunk = lifted.branches[0];
+            var tangent = trunk.Sample(def.branchLevels[0].end).tangent;
+            Assert.Greater(Vector3.Dot(top.tangent, tangent), 0.85f);
+            Assert.AreEqual(flat.branches.Last().nodes[0].position, top.position);
+            Assert.GreaterOrEqual(lifted.leaves.Count, 12 * 4);
+            def.leaves.minimumCount = 50;
+            Assert.AreEqual(12 * 6, TreeSkeleton.Generate(def).leaves.Count);
+            def.leaves.count = 0;
+            Assert.IsEmpty(TreeSkeleton.Generate(def).leaves);
+        }
+
+        [Test]
+        public void Spray_PreservesAtlasStemAndWindsBothSides()
+        {
+            var def = new TreeDefinition { leaves = { shape = LeafShape.Spray, canopyNormals = 0f } };
+            var cell = new LeafCell { aspect = 1.3f, weight = 1f, uvRect = new Rect(0.1f, 0.2f, 0.35f, 0.6f),
+                pivot = new Vector2(0.8f, 0.12f) };
+            var cells = new[] { cell };
+            var tree = TreeSkeleton.Generate(def, cells);
+            var mesh = TreeMeshBuilder.Build(tree, def, cells);
+            var tris = mesh.Triangles(MeshData.LeafSubmesh);
+            Assert.AreEqual(tree.leaves.Count * 16 * 3, tris.Count);
+            var first = tris[0];
+            var stem = Vector3.Lerp(Vector3.Lerp(mesh.vertices[first+1], mesh.vertices[first+2], 0.6f),
+                                    Vector3.Lerp(mesh.vertices[first+4], mesh.vertices[first+5], 0.6f), 0.24f);
+            Assert.Less(Vector3.Distance(tree.leaves[0].position, stem), 1e-5f);
+            for (int i = 0; i < tris.Count; i += 3)
+            {
+                int a = tris[i], b = tris[i+1], c = tris[i+2];
+                var face = Vector3.Cross(mesh.vertices[b] - mesh.vertices[a], mesh.vertices[c] - mesh.vertices[a]);
+                Assert.Greater(Vector3.Dot(face, mesh.normals[a]), 0f);
+            }
+        }
+
+        [Test]
+        public void FlutedTrunk_ClosesAcrossWholeBarkRepeats()
+        {
+            var def = new TreeDefinition { mesh = { radialSegments = 24, fluting = 0.8f, trunkTiles = 3 } };
+            var mesh = TreeGenerator.Generate(def);
+            Assert.Less(Vector3.Distance(mesh.vertices[0], mesh.vertices[24]), 1e-5f);
+            Assert.Less(Vector3.Distance(mesh.normals[0], mesh.normals[24]), 1e-5f);
+            Assert.AreEqual(3f, mesh.uvs[24].x);
+            Assert.AreEqual(1, new TreeDefinition().mesh.trunkTiles);
+        }
+
+        [Test]
         public void SameSeed_GivesIdenticalMesh()
         {
             var a = TreeGenerator.Generate(new TreeDefinition { seed = 42 });

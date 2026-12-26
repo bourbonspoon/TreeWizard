@@ -106,6 +106,9 @@ namespace TreeWizard
 
         [Range(0f, 90f)] public float angleVariance = 10f;
 
+        [Tooltip("How much the upper branches turn towards the parent's direction. Use on the trunk to form an upright crown.")]
+        [Range(0f, 1f)] public float tipLift;
+
         [Tooltip("0: branches spiral all around the parent. 1: they spread flat to either side, giving layered sprays like a spruce. Has no effect on a vertical parent.")]
         [Range(0f, 1f)] public float flatten;
 
@@ -138,6 +141,8 @@ namespace TreeWizard
         Quad,
         /// <summary>Two crossed double-sided cards, fuller from every angle.</summary>
         Cross,
+        /// <summary>A gently arched spray folded either side of its stem.</summary>
+        Spray,
     }
 
     [Serializable]
@@ -160,6 +165,9 @@ namespace TreeWizard
                  "longest branch, and leaf size with the square root of that. For crowns that are widest at the foot, like " +
                  "conifers and giant redwoods. 0: every branch gets the same.")]
         [Range(0f, 1f)] public float followLength;
+
+        [Tooltip("Minimum leaves kept on short branches when following length. Never exceeds Count.")]
+        [Min(0)] public int minimumCount;
 
         [Tooltip("Angle away from the branch, in degrees.")]
         [Range(0f, 90f)] public float angle = 45f;
@@ -190,5 +198,11 @@ namespace TreeWizard
         [Range(3, 32)] public int radialSegments = 8;
 
         [Range(3, 16)] public int minRadialSegments = 4;
+
+        [Tooltip("Whole repeats of bark around the trunk. Also scales vertically to preserve the grain.")]
+        [Range(1, 8)] public int trunkTiles = 1;
+
+        [Tooltip("Ridges around the lower trunk, fading out above the flare. Use at least 16 sides for broad trunks.")]
+        [Range(0f, 1f)] public float fluting;
     }
 }

@@ -41,16 +41,28 @@ namespace TreeWizard
             var first = data.vertices.Count;
 
             var root = branch.level == Branch.RootLevel;
+            var trunk = branch.level == 0;
+            var tiles = trunk ? Mathf.Max(1, settings.trunkTiles) : 1;
             foreach (var node in branch.nodes)
             {
                 var binormal = Vector3.Cross(node.tangent, node.normal);
-                var v = node.distance / circumference; // keeps bark texels roughly square
+                var v = tiles * node.distance / circumference;
+                var strength = trunk ? settings.fluting * Mathf.Exp(-node.distance / (trunkRadius * 3f)) : 0f;
                 for (var j = 0; j <= radial; j++)
                 {
                     var a = (float)j / radial * 2f * Mathf.PI;
                     var outward = Mathf.Cos(a) * node.normal + Mathf.Sin(a) * binormal;
                     var offset = outward * node.radius;
                     var normal = outward;
+                    if (strength > 0f)
+                    {
+                        // A periodic radial profile keeps the UV seam closed. Its derivative gives
+                        // the normal a matching tilt around the trunk, even between ridges.
+                        float r = 1f + strength * (0.085f * Mathf.Sin(5f * a) + 0.045f * Mathf.Cos(8f * a));
+                        float slope = strength * (0.425f * Mathf.Cos(5f * a) - 0.36f * Mathf.Sin(8f * a));
+                        offset *= r;
+                        normal = (outward * r - Vector3.Cross(node.tangent, outward) * slope).normalized;
+                    }
                     if (root)
                     {
                         // Squash the ring vertically and widen it across: scale along up and along the
@@ -59,7 +71,7 @@ namespace TreeWizard
                         offset = Squash(offset, side, RootSpread, RootSquash);
                         normal = Squash(outward, side, 1f / RootSpread, 1f / RootSquash).normalized;
                     }
-                    data.AddVertex(node.position + offset, normal, new Vector2((float)j / radial, v));
+                    data.AddVertex(node.position + offset, normal, new Vector2(tiles * (float)j / radial, v));
                 }
             }
 
@@ -78,7 +90,7 @@ namespace TreeWizard
             var tip = branch.nodes[branch.nodes.Count - 1];
             var lastRing = first + (branch.nodes.Count - 1) * ring;
             var apex = data.AddVertex(tip.position + tip.tangent * tip.radius, tip.tangent,
-                new Vector2(0.5f, (tip.distance + tip.radius) / circumference));
+                new Vector2(tiles * 0.5f, tiles * (tip.distance + tip.radius) / circumference));
             for (var j = 0; j < radial; j++)
             {
                 tris.Add(lastRing + j); tris.Add(lastRing + j + 1); tris.Add(apex);
@@ -95,6 +107,11 @@ namespace TreeWizard
 
         static void AddLeaf(MeshData data, in Leaf leaf, in LeafCell cell, LeafShape shape, Canopy canopy)
         {
+            if (shape == LeafShape.Spray)
+            {
+                AddSpray(data, leaf, cell, canopy);
+                return;
+            }
             AddCard(data, leaf.position, leaf.up, leaf.width, leaf.normal, leaf.size, cell, canopy);
             if (shape == LeafShape.Cross)
                 AddCard(data, leaf.position, leaf.up, leaf.normal, -leaf.width, leaf.size, cell, canopy);
@@ -132,6 +149,39 @@ namespace TreeWizard
                 if (outward.sqrMagnitude < 1e-8f)
                     return cardNormal;
                 return Vector3.Lerp(cardNormal, outward.normalized, _blend).normalized;
+            }
+        }
+
+        // A 3x3 grid bends along the stem and dips at the sides, so foliage still has depth
+        // viewed edge-on. The bend is piecewise linear and zero at the atlas pivot, including
+        // off-centre stems. The two sides keep separate normals for export.
+        static void AddSpray(MeshData data, in Leaf leaf, in LeafCell cell, Canopy canopy)
+        {
+            var uv = cell.uvRect;
+            var tris = data.Triangles(MeshData.LeafSubmesh);
+            const float arch = 0.3f, fold = 0.4f;
+            for (int side = 1; side >= -1; side -= 2)
+            {
+                var first = data.vertices.Count;
+                for (int row = 0; row < 3; row++)
+                for (int col = 0; col < 3; col++)
+                {
+                    float u = col * 0.5f, v = row * 0.5f;
+                    float x = (u - cell.pivot.x) * cell.aspect;
+                    float y = v - cell.pivot.y;
+                    float bend = arch * (Mathf.Abs(cell.pivot.y - 0.5f) - Mathf.Abs(v - 0.5f))
+                               + fold * cell.aspect * (Mathf.Abs(cell.pivot.x - 0.5f) - Mathf.Abs(u - 0.5f));
+                    var offset = leaf.width * x + leaf.up * y + leaf.normal * bend;
+                    var p = leaf.position + leaf.size * offset;
+                    var n = (leaf.normal + leaf.width * ((col - 1) * fold) + leaf.up * ((row - 1) * arch)).normalized;
+                    data.AddVertex(p, canopy.Normal(p, n * side), new Vector2(uv.x + u * uv.width, uv.y + v * uv.height));
+                    if (row == 0 || col == 0) continue;
+                    int a = first + row * 3 + col - 4;
+                    int b = side > 0 ? a + 3 : a + 1;
+                    int c = side > 0 ? a + 1 : a + 3;
+                    tris.Add(a); tris.Add(b); tris.Add(a + 4);
+                    tris.Add(a); tris.Add(a + 4); tris.Add(c);
+                }
             }
         }
 

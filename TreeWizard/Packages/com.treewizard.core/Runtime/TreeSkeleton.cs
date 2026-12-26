@@ -156,6 +156,8 @@ namespace TreeWizard
 
                 var azimuth = azimuthOffset + i * GoldenAngle + rng.Range(-15f, 15f);
                 var angle = s.angle + rng.Range(-s.angleVariance, s.angleVariance);
+                // Keep low limbs spreading. The last few reach upward around the leader.
+                angle *= 1f - s.tipLift * f * f;
                 var direction = AwayFrom(at, azimuth, angle);
                 if (s.flatten > 0f)
                     direction = Flatten(at, direction, i % 2 == 0 ? 1f : -1f, s.flatten);
@@ -238,6 +240,7 @@ namespace TreeWizard
                 count = Mathf.FloorToInt(exact);
                 if (new Rng(Rng.Combine(Rng.Combine(seed, LeafCountStream), branchIndex)).Value() < exact - count)
                     count++;
+                count = Mathf.Max(count, Mathf.Min(s.minimumCount, s.count));
                 sizeScale = Mathf.Sqrt(share);
             }
 
