@@ -1,1 +1,6 @@
 @import url("unity-theme://default");
+
+:root {
+  /* Advanced distorts the default font on macOS in Unity 6000.7.0f1. */
+  -unity-text-generator: standard;
+}
