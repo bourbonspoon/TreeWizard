@@ -124,6 +124,9 @@ namespace TreeWizard.Editor
             var tangents = source.tangents;
             var uvs = new List<Vector2>();
             source.GetUVs(0, uvs);
+            var anchors = new List<Vector2>();
+            if (submesh == MeshData.BarkSubmesh) source.GetUVs(3, anchors);
+            var outAnchors = new List<Vector2>();
 
             var remap = new Dictionary<int, int>();
             var outVertices = new List<Vector3>();
@@ -143,6 +146,8 @@ namespace TreeWizard.Editor
                         outTangents.Add(tangents[index]);
                     if (uvs.Count > 0)
                         outUvs.Add(uvs[index]);
+                    if (anchors.Count > 0)
+                        outAnchors.Add(anchors[index]);
                 }
                 triangles[i] = mapped;
             }
@@ -155,6 +160,7 @@ namespace TreeWizard.Editor
             mesh.SetNormals(outNormals);
             mesh.SetTangents(outTangents);
             mesh.SetUVs(0, outUvs);
+            if (outAnchors.Count > 0) mesh.SetUVs(3, outAnchors);
             mesh.SetTriangles(triangles, 0);
             return mesh;
         }

@@ -10,6 +10,17 @@ float4 _TreeWizardWind;
 // x: speed multiplier for sway and gusts (0 means 1).
 float4 _TreeWizardWindTiming;
 
+// A broad front moves downwind across the forest. Plants can sample the
+// same passing gust at their own position, independent of tree height.
+float TreeWizardGust(float3 origin, float t)
+{
+    float along = dot(origin.xz, _TreeWizardWind.xz);
+    float across = dot(origin.xz, float2(-_TreeWizardWind.z, _TreeWizardWind.x));
+    float front = sin(t * 0.83 - along * 0.12 + sin(across * 0.10));
+    float eddy = sin(t * 1.34 - along * 0.22 + across * 0.15);
+    return 0.56 + 0.29 * front + 0.15 * eddy;
+}
+
 void TreeWizardWind_float(float3 PositionOS, float Strength, float Flutter, out float3 Out)
 {
     Out = PositionOS;
@@ -23,11 +34,12 @@ void TreeWizardWind_float(float3 PositionOS, float Strength, float Flutter, out 
     float speed = _TreeWizardWindTiming.x > 0.0 ? _TreeWizardWindTiming.x : 1.0;
     float t = _TimeParameters.x * speed;
 
-    // Whole tree: slow gusting sway that grows with height squared, so the base stays planted.
+    // Quadratic at the foot, easing towards a constant angle higher up.
+    // Unbounded quadratic bend swings a 60 m redwood through 14 m at unity strength.
     float height = max(PositionOS.y, 0.0);
-    float gust = 0.65 + 0.35 * sin(t * 0.6 + phase) * sin(t * 0.21 + phase * 1.3);
-    float sway = gust + 0.15 * sin(t * 1.7 + phase);
-    float bend = height * height * 0.004 * sway * strength;
+    float gust = TreeWizardGust(origin, t);
+    float sway = gust + 0.12 * sin(t * 1.7 + phase);
+    float bend = height * height * 0.005 * sway * strength / (1.0 + height * 0.05);
     Out += direction * bend;
     Out.y -= bend * bend * 0.5 / max(height, 0.5); // keeps the trunk roughly the same length as it bends
 
@@ -35,10 +47,11 @@ void TreeWizardWind_float(float3 PositionOS, float Strength, float Flutter, out 
     // Faded out over the first metre up, so roots and the base stay put on the ground.
     float reach = length(PositionOS.xz);
     float wave = sin(t * 2.1 + phase + reach * 0.8 + PositionOS.y * 0.5);
-    Out += (float3(0.0, 0.6, 0.0) + direction * 0.4) * wave * reach * 0.02 * strength * saturate(PositionOS.y);
+    Out += (float3(0.0, 0.6, 0.0) + direction * 0.4)
+        * wave * reach * 0.028 * (0.5 + gust) * strength * saturate(PositionOS.y);
 
     // Leaves: a small, quick flutter with its own phase per vertex.
-    float3 q = PositionOS * 4.0;
+    float3 q = PositionOS * 4.0 + phase;
     float flutter = sin(t * 6.5 + q.x + q.y * 1.7 + q.z * 1.3);
     Out += float3(0.3, 1.0, 0.25) * flutter * 0.015 * Flutter * strength;
 }

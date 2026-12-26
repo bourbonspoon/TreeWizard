@@ -21,6 +21,9 @@ MonoBehaviour:
       flare: 0.9
       flareHeight: 0.078
       crookedness: 0.052
+      stubs: 12
+      stubStart: 0.11
+      stubLength: 1.9
       segments: 47
     roots:
       count: 8
@@ -28,8 +31,10 @@ MonoBehaviour:
       lengthVariance: 0.3
       radius: 0.45
       depth: 0.75
-      crookedness: 0.5
-      segments: 6
+      crookedness: 0.72
+      buttress: 0.88
+      forkChance: 0.7
+      segments: 12
     branchLevels:
     - count: 64
       start: 0.425

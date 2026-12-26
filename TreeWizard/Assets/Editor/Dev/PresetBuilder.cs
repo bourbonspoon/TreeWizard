@@ -116,9 +116,14 @@ namespace TreeWizardDev
                 flare = 0.9f,
                 flareHeight = 0.078f,
                 crookedness = 0.052f,
+                stubs = 12, stubStart = 0.11f, stubLength = 1.9f,
                 segments = 47,
             },
-            roots = new RootSettings { count = 8, radius = 0.45f },
+            roots = new RootSettings
+            {
+                count = 8, radius = 0.45f, crookedness = 0.72f, segments = 12,
+                buttress = 0.88f, forkChance = 0.7f,
+            },
             branchLevels = new[]
             {
                 new BranchLevelSettings

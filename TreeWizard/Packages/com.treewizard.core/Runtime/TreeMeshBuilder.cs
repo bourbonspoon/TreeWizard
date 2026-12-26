@@ -17,8 +17,28 @@ namespace TreeWizard
         public static MeshData Build(TreeSkeleton skeleton, TreeDefinition def, IReadOnlyList<LeafCell> cells = null)
         {
             var data = new MeshData();
+            float buttress = def.roots != null && def.roots.count > 0 ? def.roots.buttress : 0f;
             foreach (var branch in skeleton.branches)
-                AddBranch(data, branch, def.mesh, def.trunk.radius);
+            {
+                int start = data.vertices.Count;
+                bool root = branch.level == Branch.RootLevel;
+                if (root && buttress > 0f)
+                    AddRidge(data, branch, def.mesh, buttress);
+                else
+                    AddBranch(data, branch, def.mesh, def.trunk.radius);
+
+                // A terrain shader can move each root to the ground directly under
+                // it. Ease that offset out along the trunk, well below the crown.
+                if (buttress <= 0f) continue;
+                if (branch.level == 0) TiltFlareNormals(data, start, branch, def.mesh.radialSegments);
+                float radius = Mathf.Max(0.001f, def.trunk.radius);
+                for (int i = start; i < data.vertices.Count; i++)
+                {
+                    float weight = root ? 1f : branch.level != 0 ? 0f :
+                        Mathf.SmoothStep(1f, 0f, data.vertices[i].y / (radius * 3.5f));
+                    data.ground.Add(new Vector2(weight, radius));
+                }
+            }
             var canopy = new Canopy(skeleton, def.leaves.canopyNormals);
             foreach (var leaf in skeleton.leaves)
             {
@@ -35,6 +55,8 @@ namespace TreeWizard
                 : branch.level == Branch.RootLevel ? Mathf.Max(Mathf.Min(settings.minRadialSegments, settings.radialSegments), Mathf.CeilToInt(settings.radialSegments * 0.75f))
                 : Mathf.Clamp(Mathf.CeilToInt(settings.radialSegments * branch.radius / trunkRadius),
                     Mathf.Min(settings.minRadialSegments, settings.radialSegments), settings.radialSegments);
+            bool stub = branch.level == Branch.StubLevel;
+            if (stub) radial = Mathf.Clamp(radial, 7, 12);
             var ring = radial + 1; // the seam vertex is duplicated so U can run 0..1
             var circumference = 2f * Mathf.PI * branch.radius;
             var tris = data.Triangles(MeshData.BarkSubmesh);
@@ -86,14 +108,115 @@ namespace TreeWizard
                 }
             }
 
-            // Close the tip with a short cone.
             var tip = branch.nodes[branch.nodes.Count - 1];
             var lastRing = first + (branch.nodes.Count - 1) * ring;
+            if (stub)
+            {
+                // Uneven broken rim, split from the bark for a hard edge and a
+                // planar UV on the exposed end. Keep both seam vertices together.
+                var centre = data.AddVertex(tip.position - tip.tangent * (0.15f * tip.radius), tip.tangent, Vector2.one * 0.5f);
+                for (int j = 0; j <= radial; j++)
+                {
+                    float angle = (j % radial) * (2f * Mathf.PI / radial);
+                    float split = 0.4f * Mathf.Sin(angle + tip.position.y) + 0.27f * Mathf.Cos(angle * 3f);
+                    data.vertices[lastRing + j] += tip.tangent * (split * Mathf.Min(tip.radius, tip.distance / 5f));
+                    if (j == radial) break;
+                    var uv = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * 0.28f + Vector2.one * 0.5f;
+                    data.AddVertex(data.vertices[lastRing + j], tip.tangent, uv);
+                    tris.Add(centre + 1 + j); tris.Add(centre + 1 + (j + 1) % radial); tris.Add(centre);
+                }
+                return;
+            }
+
+            // Close a living tip with a short cone.
             var apex = data.AddVertex(tip.position + tip.tangent * tip.radius, tip.tangent,
                 new Vector2(tiles * 0.5f, tiles * (tip.distance + tip.radius) / circumference));
             for (var j = 0; j < radial; j++)
             {
                 tris.Add(lastRing + j); tris.Add(lastRing + j + 1); tris.Add(apex);
+            }
+        }
+
+        // The usual radial normal misses the upward-facing shoulder where
+        // the trunk widens rapidly. Keep its fluting, but make it perpendicular
+        // to the actual grain direction, including the changing flute depth.
+        static void TiltFlareNormals(MeshData data, int start, Branch trunk, int sides)
+        {
+            int stride = sides + 1;
+            for (int i = 0; i < trunk.nodes.Count; i++)
+            {
+                if (trunk.nodes[i].distance > trunk.radius * 5f) break;
+                for (int j = 0; j <= sides; j++)
+                {
+                    int k = start + i * stride + j;
+                    Vector3 along = data.vertices[i + 1 < trunk.nodes.Count ? k + stride : k]
+                                  - data.vertices[i > 0 ? k - stride : k];
+                    var n = Vector3.ProjectOnPlane(data.normals[k], along);
+                    if (n.sqrMagnitude > 1e-8f) data.normals[k] = n.normalized;
+                }
+            }
+        }
+
+        // Rings stay vertical even where the root dives. Their broad feet reach
+        // below the soil, with a thinner crest and a seam on the buried underside.
+        static void AddRidge(MeshData data, Branch branch, MeshSettings settings, float strength)
+        {
+            bool fork = branch.parent != 0;
+            int sides = Mathf.Clamp(settings.radialSegments / 2, 8, fork ? 10 : 18);
+            int stride = sides + 1;
+            int start = data.vertices.Count;
+            var nodes = branch.nodes;
+            var tris = data.Triangles(MeshData.BarkSubmesh);
+            // Match the grain to the exposed midsection instead of the
+            // oversized, mostly hidden first ring.
+            float tile = Mathf.Max(0.01f, 2f * Mathf.PI * branch.radius * 0.72f);
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                var node = nodes[i];
+                float u = i / (float)(nodes.Count - 1);
+                var side = Vector3.Cross(Vector3.up, node.tangent).normalized;
+                // The ridge tapers faster vertically than horizontally. A little
+                // asymmetry keeps the crest from being a perfectly straight pipe.
+                float high = RootSquash + strength * (fork ? 0.27f : 0.38f + 0.9f * (1f - u) * (1f - u));
+                float low = Mathf.Max(RootSquash * node.radius, node.position.y + 0.35f * node.radius);
+                float lean = 0.14f * strength * Mathf.Sin(u * 13.7f + branch.radius * 8f);
+                for (int j = 0; j <= sides; j++)
+                {
+                    float a = (j % sides / (float)sides - 0.25f) * (2f * Mathf.PI);
+                    float h = Mathf.Sin(a);
+                    float w = Mathf.Cos(a) * (RootSpread - strength * (0.21f + 0.38f * h));
+                    float groove = 1f + strength * (0.075f * Mathf.Sin(5f * a + 2f * u) + 0.04f * Mathf.Cos(3f * a));
+                    float x = node.radius * (w * groove + lean * Mathf.Max(h, 0f));
+                    float y = h * (h > 0f ? high * node.radius * groove : low);
+                    // At the very end the whole ring disappears beneath the ground.
+                    y -= strength * branch.radius * 0.18f * u * u * u * u;
+                    var point = node.position + side * x + Vector3.up * y;
+                    data.AddVertex(point, Vector3.zero, new Vector2(j / (float)sides, node.distance / tile));
+                }
+            }
+
+            // Derive the normals from the actual changing cross sections. Wrap both
+            // sides of the texture seam onto the same neighbour pair.
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                int row = start + i * stride;
+                for (int j = 0; j <= sides; j++)
+                {
+                    int a = row + j;
+                    var across = data.vertices[row + (j + 1) % sides] - data.vertices[row + (j + sides - 1) % sides];
+                    var along = data.vertices[i + 1 < nodes.Count ? a + stride : a] - data.vertices[i > 0 ? a - stride : a];
+                    // Normalise the two directions first. Small sapling forks
+                    // can have a cross product below Unity's normalisation epsilon.
+                    data.normals[a] = Vector3.Cross(across.normalized, along.normalized).normalized;
+                    if (i == 0 || j == sides) continue;
+                    tris.Add(a - stride); tris.Add(a - stride + 1); tris.Add(a);
+                    tris.Add(a - stride + 1); tris.Add(a + 1); tris.Add(a);
+                }
+            }
+            int last = start + (nodes.Count - 1) * stride;
+            for (int j = 1; j < sides - 1; j++)
+            {
+                tris.Add(last); tris.Add(last + j); tris.Add(last + j + 1);
             }
         }
 

@@ -20,6 +20,7 @@ namespace TreeWizard.App
         [SerializeField] TreeWizardTree tree;
         [SerializeField] OrbitCamera orbit;
         [SerializeField] TreeWizardWind wind;
+        [SerializeField] Transform ground;
         [SerializeField] List<TreePreset> presets = new List<TreePreset>();
 
         const string RecentFoldersKey = "TreeWizard.RecentFolders";
@@ -50,7 +51,11 @@ namespace TreeWizard.App
         int _quiet;              // while above 0, changes are being restored or loaded rather than made: not recorded
         bool _allowQuit;
         ConfirmDialog _dialog;
-        Label _designLabel;
+        Label _designLabel, _sizeLabel;
+        Button _turn;
+        StudioSlope _slope;
+        SliderInt _incline;
+        float _shownHeight, _shownWidth, _shownRadius;
         Button _undoButton, _redoButton;
         ScrollView _settingsScroll;
         LeafMixPanel _leafMix;
@@ -82,6 +87,12 @@ namespace TreeWizard.App
             root.Q("leafMixSection").Add(_leafMix);
 
             _designLabel = root.Q<Label>("designLabel");
+            _sizeLabel = root.Q<Label>("dimensions");
+            root.Q<Button>("wholeView").clicked += FrameTree;
+            root.Q<Button>("rootView").clicked += FrameRoots;
+            root.Q<Button>("crownView").clicked += FrameCrown;
+            _turn = root.Q<Button>("turnView");
+            _turn.clicked += ToggleTurn;
             _undoButton = root.Q<Button>("undoButton");
             _redoButton = root.Q<Button>("redoButton");
             _undoButton.clicked += Undo;
@@ -94,6 +105,8 @@ namespace TreeWizard.App
             root.Q<Button>("openButton").clicked += Open;
             root.Q<Button>("saveButton").clicked += Save;
             root.Q<Button>("exportButton").clicked += Export;
+            _incline = root.Q<SliderInt>("slope");
+            _slope = new StudioSlope(tree.GetComponent<MeshFilter>(), ground, _incline);
             var windSlider = root.Q<Slider>("wind");
             if (wind != null)
             {
@@ -145,6 +158,14 @@ namespace TreeWizard.App
         {
             Application.wantsToQuit -= ConfirmQuit;
             _textures?.Dispose();
+            _slope?.Reset();
+            if (orbit != null) orbit.GroundRise = 0f;
+        }
+
+        void LateUpdate()
+        {
+            _slope.Refresh(tree.Mesh);
+            if (orbit != null) orbit.GroundRise = _slope.Rise;
         }
 
         void Start()
@@ -171,16 +192,50 @@ namespace TreeWizard.App
                     failed = true;
             };
 
+            // Batch players have no swapchain. Give UI Toolkit and the scene camera
+            // their own targets and read the same views the interactive test captures.
+            RenderTexture panel = null, stage = null;
+            var camera = orbit.GetComponent<Camera>();
+            if (Application.isBatchMode)
+            {
+                int w = Mathf.RoundToInt(1440 * _panel.scale);
+                int h = Mathf.RoundToInt(900 * _panel.scale);
+                panel = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32);
+                _panel.targetTexture = panel;
+                _panel.clearColor = true;
+                _panel.colorClearValue = Color.clear;
+                yield return null;
+                yield return null;
+                int sceneWidth = Mathf.RoundToInt(w * camera.rect.width);
+                stage = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32);
+                camera.targetTexture = stage;
+                camera.aspect = (float)sceneWidth / h;
+            }
+
+            void Capture(string path)
+            {
+                if (panel == null) ScreenCapture.CaptureScreenshot(path);
+                else
+                {
+                    camera.Render();
+                    CaptureOffscreen(path, stage, panel, Mathf.RoundToInt(panel.width * camera.rect.x));
+                }
+            }
+
             Debug.Log($"[SmokeTest] UI scale {_panel.scale} (display {DisplayScale.System}, zoom {_zoom}), Screen.dpi {Screen.dpi}, window {Screen.width}x{Screen.height}");
             for (var i = 0; i < presets.Count; i++)
             {
                 _preset.index = i;
                 yield return new WaitForSeconds(2f);
-                ScreenCapture.CaptureScreenshot(Path.Combine(folder, $"{presets[i].name}.png"));
+                Capture(Path.Combine(folder, $"{presets[i].name}.png"));
                 yield return new WaitForSeconds(0.5f); // the capture happens at the end of a frame
                 try
                 {
-                    TreeDesignFile.Save(Path.Combine(folder, presets[i].name + TreeDesignFile.Extension), _preset.value, tree.definition, _textures.Files);
+                    var path = Path.Combine(folder, presets[i].name + TreeDesignFile.Extension);
+                    TreeDesignFile.Save(path, _preset.value, tree.definition, _textures.Files);
+                    var restored = TreeDesignFile.Load(path);
+                    if (restored.preset != _preset.value || JsonUtility.ToJson(restored.definition) != JsonUtility.ToJson(tree.definition))
+                        Debug.LogError($"[SmokeTest] {presets[i].name} changed on save and reload");
                     TreeFbxExporter.Export(tree, Path.Combine(folder, presets[i].name + ".fbx"));
                 }
                 catch (Exception e)
@@ -188,6 +243,34 @@ namespace TreeWizard.App
                     Debug.LogException(e);
                 }
             }
+
+            // Exercise the same controls as the viewport, including the
+            // transition back to the full view before checking custom textures.
+            FrameRoots();
+            yield return new WaitForSeconds(0.5f);
+            Capture(Path.Combine(folder, "Roots.png"));
+            if (_incline.enabledSelf)
+            {
+                var design = JsonUtility.ToJson(tree.definition);
+                var source = tree.Mesh.vertices;
+                _incline.value = 24;
+                yield return new WaitForSeconds(0.5f);
+                Capture(Path.Combine(folder, "Slope.png"));
+                var displayed = tree.GetComponent<MeshFilter>().sharedMesh;
+                if (displayed == tree.Mesh || source.SequenceEqual(displayed.vertices))
+                    Debug.LogError("[SmokeTest] slope did not move the roots");
+                _incline.value = 0;
+                yield return new WaitForSeconds(0.5f);
+                if (tree.GetComponent<MeshFilter>().sharedMesh != tree.Mesh ||
+                    !source.SequenceEqual(tree.Mesh.vertices) || design != JsonUtility.ToJson(tree.definition))
+                    Debug.LogError("[SmokeTest] slope changed the source design");
+            }
+            yield return new WaitForSeconds(0.5f);
+            FrameCrown();
+            yield return new WaitForSeconds(0.5f);
+            Capture(Path.Combine(folder, "Crown.png"));
+            yield return new WaitForSeconds(0.5f);
+            FrameTree();
 
             // Leaf Mix shows a thumbnail per atlas cell, and zeroing one leaves it out of the tree.
             var mixSection = GetComponent<UIDocument>().rootVisualElement.Q<Foldout>("leafMixSection");
@@ -199,7 +282,7 @@ namespace TreeWizard.App
             tree.Rebuild();
             _leafMix.Refresh();
             yield return new WaitForSeconds(0.5f);
-            ScreenCapture.CaptureScreenshot(Path.Combine(folder, "LeafMix.png"));
+            Capture(Path.Combine(folder, "LeafMix.png"));
             yield return new WaitForSeconds(0.5f);
             tree.definition.leaves.cellWeights = Array.Empty<float>();
             tree.Rebuild();
@@ -213,7 +296,7 @@ namespace TreeWizard.App
             ShowTextures();
             GetComponent<UIDocument>().rootVisualElement.Q<Foldout>("textures").value = true;
             yield return new WaitForSeconds(1f);
-            ScreenCapture.CaptureScreenshot(Path.Combine(folder, "CustomTextures.png"));
+            Capture(Path.Combine(folder, "CustomTextures.png"));
             yield return new WaitForSeconds(0.5f);
             try
             {
@@ -252,20 +335,67 @@ namespace TreeWizard.App
                 Debug.LogError($"[SmokeTest] redo gave height {tree.definition.trunk.height}, expected {height + 2f}");
             ConfirmDiscard("quitting", () => { });
             yield return new WaitForSeconds(0.5f);
-            ScreenCapture.CaptureScreenshot(Path.Combine(folder, "Unsaved.png"));
+            Capture(Path.Combine(folder, "Unsaved.png"));
             yield return new WaitForSeconds(0.5f);
             _dialog.Cancel();
             Undo();
 
             _browser.SaveFile("Save Design", folder, "Smoke" + TreeDesignFile.Extension, new[] { DesignFilter }, _ => { });
             yield return new WaitForSeconds(1f);
-            ScreenCapture.CaptureScreenshot(Path.Combine(folder, "FileBrowser.png"));
+            Capture(Path.Combine(folder, "FileBrowser.png"));
             yield return new WaitForSeconds(0.5f);
             _browser.Cancel();
 
+            if (panel != null)
+            {
+                camera.targetTexture = null;
+                _panel.targetTexture = null;
+                Destroy(panel);
+                Destroy(stage);
+            }
             Debug.Log(failed ? "[SmokeTest] FAILED" : "[SmokeTest] passed");
             _allowQuit = true;
             Application.Quit(failed ? 1 : 0);
+        }
+
+        static void CaptureOffscreen(string path, RenderTexture stage, RenderTexture panel, int left)
+        {
+            var previous = RenderTexture.active;
+            var image = new Texture2D(panel.width, panel.height, TextureFormat.RGBA32, false);
+            try
+            {
+                RenderTexture.active = panel;
+                image.ReadPixels(new Rect(0, 0, panel.width, panel.height), 0, 0);
+                var overlay = image.GetPixels32();
+                RenderTexture.active = stage;
+                image.ReadPixels(new Rect(left, 0, stage.width - left, stage.height), left, 0);
+                var pixels = image.GetPixelData<Color32>(0);
+                // UI Toolkit renders premultiplied colour. Composite over the
+                // viewport only, leaving the opaque sidebar as rendered.
+                bool hasScene = false, hasControls = false;
+                for (int y = 0; y < panel.height; y++)
+                {
+                    int row = y * panel.width;
+                    hasControls |= overlay[row].a > 0;
+                    for (int x = left; x < panel.width; x++)
+                    {
+                        int i = row + x;
+                        var fg = overlay[i];
+                        var bg = pixels[i];
+                        hasScene |= bg.r != 0 || bg.g != 0 || bg.b != 0;
+                        if (fg.a != 0) pixels[i] = (Color)fg + (Color)bg * (1 - fg.a / 255f);
+                    }
+                }
+                if (!hasScene || !hasControls)
+                    Debug.LogError($"[SmokeTest] Empty render target at {path} (scene {hasScene}, controls {hasControls})");
+                File.WriteAllBytes(path, image.EncodeToPNG());
+            }
+            catch (Exception e) { Debug.LogException(e); }
+            finally
+            {
+                RenderTexture.active = previous;
+                Destroy(image);
+            }
         }
 
         static IEnumerator Wait(System.Threading.Tasks.Task task)
@@ -322,7 +452,23 @@ namespace TreeWizard.App
         void Update()
         {
             var mesh = tree.Mesh;
+            if (!Mathf.Approximately(_shownRadius, tree.definition.trunk.radius))
+            {
+                _shownRadius = tree.definition.trunk.radius;
+                Shader.SetGlobalFloat("_TreeWizardStudioRadius", _shownRadius);
+            }
             var triangles = mesh != null ? (int)((mesh.GetIndexCount(0) + mesh.GetIndexCount(1)) / 3) : 0;
+            if (mesh != null)
+            {
+                float height = mesh.bounds.max.y;
+                float width = Mathf.Max(mesh.bounds.size.x, mesh.bounds.size.z);
+                if (!Mathf.Approximately(height, _shownHeight) || !Mathf.Approximately(width, _shownWidth))
+                {
+                    _shownHeight = height;
+                    _shownWidth = width;
+                    _sizeLabel.text = $"{height:0.0} m tall   ·   {width:0.0} m spread";
+                }
+            }
             if (triangles != _shownTriangles)
             {
                 _shownTriangles = triangles;
@@ -338,9 +484,14 @@ namespace TreeWizard.App
             var keyboard = Keyboard.current;
             if (keyboard == null)
                 return;
-            if (keyboard.fKey.wasPressedThisFrame && !_browser.IsOpen && !_dialog.IsOpen && !IsTyping())
-                FrameTree();
-            if (keyboard.leftCommandKey.isPressed || keyboard.rightCommandKey.isPressed || keyboard.ctrlKey.isPressed)
+            bool command = keyboard.leftCommandKey.isPressed || keyboard.rightCommandKey.isPressed || keyboard.ctrlKey.isPressed;
+            if (!command && !_browser.IsOpen && !_dialog.IsOpen && !IsTyping())
+            {
+                if (keyboard.fKey.wasPressedThisFrame) FrameTree();
+                if (keyboard.rKey.wasPressedThisFrame) FrameRoots();
+                if (keyboard.cKey.wasPressedThisFrame) FrameCrown();
+            }
+            if (command)
             {
                 if (!_browser.IsOpen && !_dialog.IsOpen)
                 {
@@ -402,8 +553,62 @@ namespace TreeWizard.App
 
         void FrameTree()
         {
-            if (orbit != null && tree.TryGetComponent<MeshRenderer>(out var renderer) && tree.Mesh != null)
-                orbit.Frame(renderer.bounds);
+            if (orbit == null || tree.Mesh == null) return;
+            orbit.pitch = 8f;
+            orbit.Frame(tree.GetComponent<MeshRenderer>().bounds);
+        }
+
+        // Pick the foot of the trunk plus every low, visible root, even for
+        // imported designs with very different trunk-to-height ratios.
+        void FrameRoots()
+        {
+            if (orbit == null || tree.Mesh == null) return;
+            float radius = tree.definition.trunk.radius;
+            var box = new Bounds(tree.transform.position + Vector3.up * radius, Vector3.one * (2f * radius));
+            var v = tree.Mesh.vertices;
+            // A diagonal fork can reach past both axis extents when the
+            // turntable rotates. Fit the actual radius about the trunk.
+            float reach = radius * radius;
+            foreach (int i in tree.Mesh.GetIndices(MeshData.BarkSubmesh))
+            {
+                if (v[i].y < 0f || v[i].y >= 3.5f * radius) continue;
+                var offset = tree.transform.TransformVector(v[i]);
+                reach = Mathf.Max(reach, offset.x * offset.x + offset.z * offset.z);
+                box.Encapsulate(tree.transform.position + offset);
+            }
+            box.center = tree.transform.position + Vector3.up * (box.center.y - tree.transform.position.y);
+            box.extents = new Vector3(Mathf.Sqrt(reach), box.extents.y, Mathf.Sqrt(reach));
+            orbit.pitch = 21f;
+            orbit.Frame(box, roots: true);
+        }
+
+        void FrameCrown()
+        {
+            if (orbit == null || tree.Mesh == null) return;
+            var mesh = tree.Mesh;
+            var indices = mesh.GetIndices(MeshData.LeafSubmesh);
+            if (indices.Length == 0)
+            {
+                FrameTree();
+                return;
+            }
+            var v = mesh.vertices;
+            var box = new Bounds(tree.transform.TransformPoint(v[indices[0]]), Vector3.zero);
+            foreach (int i in indices) box.Encapsulate(tree.transform.TransformPoint(v[i]));
+            // A low, straggling spray can stretch the canopy bounds almost
+            // to the ground. Bring the upper branches close enough to inspect.
+            box.center += Vector3.up * (box.extents.y * 0.28f);
+            box.size *= 0.62f;
+            orbit.pitch = 5f;
+            orbit.Frame(box);
+        }
+
+        void ToggleTurn()
+        {
+            if (orbit == null) return;
+            orbit.Turning = !orbit.Turning;
+            _turn.EnableInClassList("view--active", orbit.Turning);
+            _turn.text = orbit.Turning ? "Stop" : "Turn";
         }
 
         void Save() => Save(null);

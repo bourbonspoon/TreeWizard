@@ -1,10 +1,17 @@
 :root {
-  --panel-bg: rgba(30, 32, 35, 0.94);
-  --window-bg: rgb(42, 45, 49);
-  --text: rgb(227, 229, 232);
-  --text-dim: rgb(154, 160, 166);
-  --accent: rgb(67, 160, 71);
-  --accent-hover: rgb(88, 182, 92);
+  --panel-bg: rgb(29, 38, 38);
+  --window-bg: rgb(37, 47, 47);
+  --text: rgb(226, 233, 229);
+  --text-dim: rgb(163, 182, 174);
+  --accent: rgb(50, 113, 90);
+  --accent-hover: rgb(66, 136, 109);
+  --tw-file-browser-window: var(--window-bg);
+  --tw-file-browser-pane: rgb(23, 32, 32);
+  --tw-file-browser-text: var(--text);
+  --tw-file-browser-text-dim: var(--text-dim);
+  --tw-file-browser-hover: rgb(54, 72, 67);
+  --tw-file-browser-selection: rgba(58, 134, 102, 0.62);
+  --tw-file-browser-accent: var(--accent);
   --divider: rgba(255, 255, 255, 0.08);
 }
 
@@ -18,6 +25,7 @@
   top: 0;
   bottom: 0;
   width: 380px;
+  max-width: 60%;
   padding: 12px;
   background-color: var(--panel-bg);
   border-right-width: 1px;
@@ -110,9 +118,9 @@
 }
 
 .sidebar__stats {
-  margin-top: 8px;
+  margin-top: 1px;
   color: var(--text-dim);
-  -unity-font-style: italic;
+  font-size: 12px;
 }
 
 .sidebar .unity-label,
@@ -245,12 +253,158 @@
   margin: 0 0 0 6px;
 }
 
-.confirm__button--primary {
+/* View controls live outside the scrolling design. Keep normal UI Toolkit
+   focus rings and the platform selection behaviour for editable values. */
+.view-tools {
+  position: absolute;
+  right: 18px;
+  top: 18px;
+  flex-direction: row;
+  padding: 4px;
+  border-radius: 7px;
+  background-color: rgba(26, 36, 36, 0.94);
+}
+
+.confirm .confirm__button,
+.tw-file-browser .tw-file-browser__button,
+.sidebar .unity-button,
+.view-tools .unity-button {
+  border-radius: 4px;
+  border-width: 1px;
+  border-color: rgba(255, 255, 255, 0.09);
+  background-color: rgb(53, 67, 66);
+  color: var(--text);
+  min-height: 25px;
+}
+
+.view-tools .unity-button {
+  margin: 1px;
+  min-width: 60px;
+  min-height: 29px;
+  background-color: rgba(255, 255, 255, 0.04);
+  border-width: 0;
+}
+
+.confirm .confirm__button--primary,
+.tw-file-browser .tw-file-browser__confirm,
+.sidebar .toolbar__button--primary,
+.view-tools .view--active {
   background-color: var(--accent);
-  color: rgb(255, 255, 255);
   -unity-font-style: bold;
 }
 
-.confirm__button--primary:hover {
+.confirm .confirm__button:hover,
+.tw-file-browser .tw-file-browser__button:hover,
+.sidebar .unity-button:hover,
+.view-tools .unity-button:hover {
   background-color: var(--accent-hover);
+  color: white;
+}
+
+.confirm .confirm__button:active,
+.tw-file-browser .tw-file-browser__button:active,
+.sidebar .unity-button:active,
+.view-tools .unity-button:active {
+  background-color: rgb(39, 89, 74);
+}
+
+.confirm .confirm__button:focus,
+.tw-file-browser .tw-file-browser__button:focus,
+.sidebar .unity-button:focus,
+.view-tools .unity-button:focus {
+  border-color: rgb(151, 197, 164);
+}
+
+.sidebar .unity-base-field__label {
+  min-width: 118px;
+  color: rgb(199, 213, 206);
+}
+
+.tw-file-browser .unity-base-text-field__input,
+.tw-file-browser .unity-base-popup-field__input,
+.sidebar .unity-base-text-field__input,
+.sidebar .unity-base-popup-field__input,
+.sidebar .unity-base-popup-field__text,
+.tw-file-browser .unity-base-field__label,
+.tw-file-browser .unity-base-text-field__input .unity-text-element,
+.tw-file-browser .unity-base-popup-field__text,
+.sidebar .unity-base-text-field__input .unity-text-element {
+  color: var(--text);
+}
+
+.tw-file-browser .unity-base-text-field__input,
+.tw-file-browser .unity-base-popup-field__input,
+.sidebar .unity-base-text-field__input,
+.sidebar .unity-base-popup-field__input {
+  background-color: rgb(20, 29, 30);
+  border-radius: 3px;
+  border-width: 1px;
+  border-color: rgb(66, 83, 81);
+  padding-left: 5px;
+  min-height: 22px;
+}
+
+.tw-file-browser .unity-base-text-field__input:focus,
+.tw-file-browser .unity-base-popup-field__input:hover,
+.sidebar .unity-base-text-field__input:focus,
+.sidebar .unity-base-popup-field__input:hover {
+  border-color: rgb(146, 193, 159);
+}
+
+.tw-file-browser .unity-base-popup-field__arrow,
+.sidebar .unity-base-popup-field__arrow {
+  -unity-background-image-tint-color: var(--text-dim);
+}
+
+.sidebar .unity-base-slider__tracker {
+  background-color: rgb(79, 96, 93);
+  height: 3px;
+  border-radius: 2px;
+}
+
+.sidebar .unity-base-slider__dragger {
+  background-color: rgb(160, 206, 174);
+  border-width: 0;
+  border-radius: 4px;
+}
+
+.sidebar .unity-base-slider__dragger:hover {
+  background-color: rgb(203, 238, 207);
+}
+
+.sidebar .unity-foldout__toggle {
+  min-height: 27px;
+  border-radius: 3px;
+  background-color: rgba(255, 255, 255, 0.045);
+}
+
+.sidebar .unity-foldout__toggle:hover {
+  background-color: rgba(255, 255, 255, 0.095);
+}
+
+.sidebar .unity-foldout__text {
+  color: rgb(190, 221, 195);
+}
+
+.sidebar .sidebar__dimensions {
+  margin-top: 9px;
+  padding-top: 7px;
+  border-top-width: 1px;
+  border-top-color: var(--divider);
+  color: rgb(192, 219, 196);
+}
+
+.sidebar .unity-scroller--vertical {
+  width: 12px;
+  margin-left: 5px;
+}
+
+.sidebar .unity-scroller--vertical .unity-base-slider__dragger {
+  background-color: rgb(93, 113, 103);
+}
+
+.sidebar .unity-scroller--vertical .unity-repeat-button {
+  height: 0;
+  min-height: 0;
+  visibility: hidden;
 }

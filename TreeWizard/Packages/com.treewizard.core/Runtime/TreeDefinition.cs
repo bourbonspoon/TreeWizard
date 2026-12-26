@@ -61,6 +61,15 @@ namespace TreeWizard
 
         [Range(0f, 1f)] public float crookedness = 0.15f;
 
+        [Tooltip("Broken, leafless limbs left on the trunk below the live crown.")]
+        [Range(0, 32)] public int stubs;
+
+        [Tooltip("Lowest branch remnant, as a fraction of trunk height.")]
+        [Range(0f, 1f)] public float stubStart = 0.12f;
+
+        [Tooltip("How far the longest remnant reaches beyond the bark, in trunk radii.")]
+        [Range(0.2f, 5f)] public float stubLength = 1.65f;
+
         [Tooltip("Rings along the trunk.")]
         [Range(2, 64)] public int segments = 10;
     }
@@ -84,6 +93,12 @@ namespace TreeWizard
 
         [Tooltip("Snaking from side to side.")]
         [Range(0f, 1f)] public float crookedness = 0.5f;
+
+        [Tooltip("Raised, fluted ridges merging into the trunk and spreading at the soil. Zero keeps the original round roots.")]
+        [Range(0f, 1f)] public float buttress;
+
+        [Tooltip("Chance of a finer, sideways fork on each surface root. Independent of the crown seed.")]
+        [Range(0f, 1f)] public float forkChance;
 
         [Tooltip("Rings along each root.")]
         [Range(2, 16)] public int segments = 6;

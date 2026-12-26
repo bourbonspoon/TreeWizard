@@ -40,7 +40,7 @@ namespace TreeWizardDev
 
             var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
             ground.name = "Ground";
-            ground.transform.localScale = new Vector3(10f, 1f, 10f);
+            ground.transform.localScale = new Vector3(100f, 1f, 100f);
             ground.GetComponent<MeshRenderer>().sharedMaterial = GroundMaterial();
             Object.DestroyImmediate(ground.GetComponent<Collider>());
 
@@ -69,6 +69,7 @@ namespace TreeWizardDev
             so.FindProperty("tree").objectReferenceValue = tree;
             so.FindProperty("orbit").objectReferenceValue = orbit;
             so.FindProperty("wind").objectReferenceValue = wind;
+            so.FindProperty("ground").objectReferenceValue = ground.transform;
             var presets = so.FindProperty("presets");
             var all = FindPresets();
             presets.arraySize = all.Count;
@@ -111,11 +112,11 @@ namespace TreeWizardDev
             var material = AssetDatabase.LoadAssetAtPath<Material>(GroundMaterialPath);
             if (material == null)
             {
-                material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                material = new Material(Shader.Find("TreeWizard/StudioGround"));
                 AssetDatabase.CreateAsset(material, GroundMaterialPath);
             }
-            material.SetColor("_BaseColor", new Color(0.36f, 0.4f, 0.3f));
-            material.SetFloat("_Smoothness", 0.05f);
+            material.shader = Shader.Find("TreeWizard/StudioGround");
+            material.SetColor("_BaseColor", new Color(0.72f, 0.77f, 0.76f));
             EditorUtility.SetDirty(material);
             return material;
         }

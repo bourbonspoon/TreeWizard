@@ -9,7 +9,7 @@ A free, open-source procedural tree generator, in the spirit of SpeedTree.
 
 ## Features
 
-- Trunk, up to three branch levels and leaf cards, all driven by a seed. Shallow surface roots. Oak, Spruce, Beech and giant Redwood presets.
+- Trunk, up to three branch levels and leaf cards, all driven by a seed. Forked surface roots, fluted trunks and broken limbs. Oak, Spruce, Beech and giant Redwood presets.
 - Leaf atlases sliced automatically from leaf or twig sheets, with summer/autumn mixing.
 - Bark textures with generated normal maps.
 - `TreeWizard/Tree` URP shader with wind (sway, branch bob, leaf flutter). Add **GameObject > TreeWizard > Wind** to a scene.
@@ -29,6 +29,15 @@ https://github.com/bourbonspoon/TreeWizard.git?path=/TreeWizard/Packages/com.tre
 
 Requires Unity 6000.7 or newer.
 
+## Inspecting a design
+
+Drag to orbit, middle-drag to pan and scroll to zoom. **Tree** (F) fits the tree beside the sidebar. **Roots** (R) looks down at the trunk flare. **Crown** (C) brings the upper branches closer. **Turn** rotates the view continuously. The fine grid marks metres and the heavier lines mark ten metres. The height readout includes the highest leaf above the ground.
+
+- **Trunk → Stubs** adds snapped, leafless limbs between **Stub Start** and the lowest live branch level. **Stub Length** is measured in trunk radii. If the crown begins below the selected start, there is no room for stubs.
+- **Roots → Buttress** raises tapered ridges at the trunk. **Fork Chance** is the probability of a side root on each main root. Both default to zero for existing designs. All three additions use random streams separate from the living branches and foliage.
+- **Slope (°)** previews how the ground weights react to a hillside. Choose Redwood or a design with roots and a positive Buttress value. Press R and drag the slope from −30° to +30°. Enter zero to level it. The preview leaves the seed, saved design and FBX unchanged.
+- **Baked Unity meshes** with buttresses store ground fitting data in the bark mesh's fourth UV set (`TEXCOORD3`). X is the displacement weight, 1 on roots and fading to 0 up the trunk. Y is the unflared trunk radius in model units. A host shader can use these to follow uneven terrain. The stock material and FBX export use the generated geometry.
+
 ## Repository layout
 
 | Path | What |
@@ -39,6 +48,8 @@ Requires Unity 6000.7 or newer.
 ## Building the standalone app
 
 Open `TreeWizard/` in Unity 6000.7 or newer, then use **TreeWizard > Dev > Build macOS App** or **Build Windows App**. Builds go to `TreeWizard/Builds/`.
+
+For automated captures without a display, add `-batchmode` and keep graphics enabled. The test renders the scene and the interface into separate targets and checks both for empty output.
 
 To smoke-test a build, run it with `-smokeTest <folder>`. It screenshots each preset, saves a design and exports FBX into the folder, then quits with exit code 0 (pass) or 1 (fail):
 

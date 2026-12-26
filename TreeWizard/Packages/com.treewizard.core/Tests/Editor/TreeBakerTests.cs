@@ -30,6 +30,29 @@ namespace TreeWizard.Editor.Tests
         }
 
         [Test]
+        public void GroundWeights_AreRemappedOnlyOntoBarkAndClearedOnRebake()
+        {
+            var path = Folder + "/Ridge.prefab";
+            _tree.definition.roots.count = 5;
+            _tree.definition.roots.buttress = 0.8f;
+            _tree.Rebuild();
+            var baked = TreeBaker.BakeToPrefab(_tree, path);
+            var bark = baked.transform.Find("Bark").GetComponent<MeshFilter>().sharedMesh;
+            var leaves = baked.transform.Find("Leaves").GetComponent<MeshFilter>().sharedMesh;
+            Assert.IsEmpty(leaves.uv4);
+            var anchors = bark.uv4;
+            var vertices = bark.vertices;
+            Assert.AreEqual(vertices.Length, anchors.Length);
+            Assert.IsTrue(anchors.Any(a => a.x == 1f));
+            for (int i = 0; i < vertices.Length; i++)
+                if (vertices[i].y > _tree.definition.trunk.height * 0.6f) Assert.Zero(anchors[i].x);
+            _tree.definition.roots.buttress = 0f;
+            _tree.Rebuild();
+            TreeBaker.BakeToPrefab(_tree, path);
+            Assert.IsEmpty(bark.uv4);
+        }
+
+        [Test]
         public void Bake_WritesBarkAndLeavesAsChildren_WithMeshesBesideThePrefab()
         {
             var path = $"{Folder}/Baked.prefab";

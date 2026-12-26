@@ -167,6 +167,8 @@ MonoBehaviour:
       radius: 0.5
       depth: 0.3
       crookedness: 0.5
+      buttress: 0
+      forkChance: 0
       segments: 6
     branchLevels:
     - count: 14
@@ -174,6 +176,7 @@ MonoBehaviour:
       end: 0.95
       angle: 55
       angleVariance: 10
+      tipLift: 0
       flatten: 0
       length: 0.45
       lengthAtEnd: 0.4
@@ -187,6 +190,7 @@ MonoBehaviour:
       end: 0.95
       angle: 40
       angleVariance: 10
+      tipLift: 0
       flatten: 0
       length: 0.4
       lengthAtEnd: 0.6
@@ -201,15 +205,20 @@ MonoBehaviour:
       start: 0.3
       size: 0.4
       sizeVariance: 0.3
+      followLength: 0
+      minimumCount: 0
       angle: 45
       flatten: 0
       shape: 0
       outward: 0.5
       canopyNormals: 0.6
       autumn: 0
+      cellWeights: []
     mesh:
       radialSegments: 8
       minRadialSegments: 4
+      trunkTiles: 1
+      fluting: 0
   barkMaterial: {fileID: 2100000, guid: b96a7a1f78d754e819bd3fabc1d74941, type: 2}
   leafMaterial: {fileID: 2100000, guid: f000a8e3b76fb49aa8f990ebda8120e0, type: 2}
   leafAtlas: {fileID: 11400000, guid: 533659fa1a9ed4e1094149223916d417, type: 2}
@@ -238,7 +247,8 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 0}
+  - {fileID: 2100000, guid: b96a7a1f78d754e819bd3fabc1d74941, type: 2}
+  - {fileID: 2100000, guid: f000a8e3b76fb49aa8f990ebda8120e0, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -318,10 +328,12 @@ MonoBehaviour:
   tree: {fileID: 234831987}
   orbit: {fileID: 1780347465}
   wind: {fileID: 1965405897}
+  ground: {fileID: 1806967742}
   presets:
   - {fileID: 11400000, guid: 8dfa2618338514ba7a118d0fa38dcca2, type: 2}
   - {fileID: 11400000, guid: 27576bd1d1b9c45f683171bb032ad908, type: 2}
   - {fileID: 11400000, guid: a1240d6aa6567471aaf941181e79e79a, type: 2}
+  - {fileID: 11400000, guid: d4d12e3efca9f42dabc79a392adf2dac, type: 2}
 --- !u!114 &1458113733
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -551,7 +563,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 10, y: 1, z: 10}
+  m_LocalScale: {x: 100, y: 1, z: 100}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}

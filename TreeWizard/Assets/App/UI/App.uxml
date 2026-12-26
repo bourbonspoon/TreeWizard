@@ -40,8 +40,16 @@
         <ui:Foldout name="leafMixSection" text="Leaf Mix" value="false" class="tw-settings__section" />
         <ui:VisualElement name="settings" />
       </ui:ScrollView>
+      <ui:SliderInt name="slope" label="Slope (°)" low-value="-30" high-value="30" show-input-field="true" class="sidebar__wind" tooltip="Preview only. Enable Roots and increase Buttress to fit an incline. Enter 0 to level the ground." />
       <ui:Slider name="wind" label="Wind" low-value="0" high-value="2" show-input-field="true" class="sidebar__wind" />
+      <ui:Label name="dimensions" class="sidebar__dimensions" />
       <ui:Label name="stats" class="sidebar__stats" />
+    </ui:VisualElement>
+    <ui:VisualElement class="view-tools">
+      <ui:Button name="wholeView" text="Tree" tooltip="Frame the entire tree (F)" />
+      <ui:Button name="rootView" text="Roots" tooltip="Inspect the root flare (R)" />
+      <ui:Button name="crownView" text="Crown" tooltip="Inspect the upper branches (C)" />
+      <ui:Button name="turnView" text="Turn" tooltip="Rotate around the current view" />
     </ui:VisualElement>
     <ui:Label name="status" class="status" picking-mode="Ignore" />
   </ui:VisualElement>

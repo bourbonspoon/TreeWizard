@@ -285,6 +285,115 @@ namespace TreeWizard.Editor.Tests
         }
 
         [Test]
+        public void BrokenLimbs_KeepLivingBranchesLeavesAndRootsStable()
+        {
+            var def = new TreeDefinition { trunk = { height = 55f, radius = 1.1f }, roots = { count = 4 } };
+            def.branchLevels[0].start = 0.5f;
+            var live = TreeSkeleton.Generate(def);
+            def.trunk.stubs = 13;
+            var old = TreeSkeleton.Generate(def);
+            var stubs = old.branches.Where(b => b.level == Branch.StubLevel).ToArray();
+            Assert.AreEqual(def.trunk.stubs, stubs.Length);
+            Assert.IsTrue(stubs.All(b => b.parent == 0 && b.nodes.Last().radius < b.radius));
+            CollectionAssert.AreEqual(live.leaves, old.leaves);
+            CollectionAssert.AreEqual(live.branches.SelectMany(b => b.nodes),
+                old.branches.Where(b => b.level != Branch.StubLevel).SelectMany(b => b.nodes));
+            var data = TreeMeshBuilder.Build(old, def);
+            Assert.IsTrue(data.Triangles(0).All(i => i >= 0 && i < data.vertices.Count));
+            Assert.IsTrue(data.normals.All(n => Mathf.Abs(n.sqrMagnitude - 1f) < 0.001f));
+            def.trunk.stubStart = 0.6f;
+            Assert.IsFalse(TreeSkeleton.Generate(def).branches.Any(b => b.level == Branch.StubLevel));
+        }
+
+        [Test]
+        public void Forks_LeaveCrownAndPrimaryRootsAlone()
+        {
+            var def = new TreeDefinition { roots = { count = 7, buttress = 0.9f, segments = 12 } };
+            var plain = TreeSkeleton.Generate(def);
+            def.roots.forkChance = 1f;
+            var forked = TreeSkeleton.Generate(def);
+            CollectionAssert.AreEqual(plain.leaves.Select(l => l.position), forked.leaves.Select(l => l.position));
+            var roots = forked.branches.Where(b => b.level == Branch.RootLevel).ToArray();
+            Assert.AreEqual(14, roots.Length);
+            CollectionAssert.AreEqual(plain.branches.Where(b => b.level == Branch.RootLevel).SelectMany(b => b.nodes),
+                roots.Where(b => b.parent == 0).SelectMany(b => b.nodes));
+            foreach (var fork in roots.Where(b => b.parent != 0))
+            {
+                var main = forked.branches[fork.parent];
+                Assert.AreEqual(Branch.RootLevel, main.level);
+                Assert.Less(fork.radius, main.radius);
+                Assert.Less(fork.nodes.Last().position.y + fork.nodes.Last().radius, 0f);
+            }
+        }
+
+        [TestCase(8)]
+        [TestCase(30)]
+        [TestCase(32)]
+        public void Buttresses_CloseTheirSeamsAndBuryTheirEnds(int sides)
+        {
+            var def = new TreeDefinition { roots = { count = 8, buttress = 1f, segments = 12, forkChance = 1f } };
+            def.mesh.radialSegments = sides;
+            var skeleton = TreeSkeleton.Generate(def);
+            var data = TreeMeshBuilder.Build(skeleton, def);
+            int end = data.ground.Count;
+            foreach (var root in skeleton.branches.AsEnumerable().Reverse().TakeWhile(b => b.level == Branch.RootLevel))
+            {
+                int stride = Mathf.Clamp(sides / 2, 8, root.parent == 0 ? 18 : 10) + 1;
+                int first = end - root.nodes.Count * stride;
+                for (int i = first; i < end; i += stride)
+                {
+                    Assert.AreEqual(data.vertices[i], data.vertices[i + stride - 1]);
+                    Assert.AreEqual(data.normals[i], data.normals[i + stride - 1]);
+                    Assert.AreEqual(1f, data.ground[i].x);
+                }
+                for (int i = end - stride; i < end; i++) Assert.Less(data.vertices[i].y, 0f);
+                end = first;
+            }
+            Assert.IsTrue(data.normals.All(n => Mathf.Abs(n.sqrMagnitude - 1f) < 0.001f));
+        }
+
+        [Test]
+        public void SaplingForks_KeepValidNormalsAtSmallScale()
+        {
+            var def = new TreeDefinition
+            {
+                trunk = { radius = 0.01f, height = 0.4f },
+                roots = { count = 8, segments = 16, buttress = 1f, forkChance = 1f, radius = 0.05f },
+                mesh = { radialSegments = 36 },
+            };
+            var mesh = TreeGenerator.Generate(def);
+            for (int i = 0; i < mesh.ground.Count; i++)
+                if (mesh.ground[i].x == 1f)
+                    Assert.AreEqual(1f, mesh.normals[i].sqrMagnitude, 1e-4f);
+        }
+
+        [Test]
+        public void Buttresses_LightTheTrunkShoulderAndFadeBeforeTheCrown()
+        {
+            var def = new TreeDefinition
+            {
+                trunk = { flare = 0.9f, crookedness = 0f, segments = 48 },
+                mesh = { fluting = 0.8f },
+                roots = { count = 6, buttress = 1f },
+            };
+            var data = TreeMeshBuilder.Build(TreeSkeleton.Generate(def), def);
+            int stride = def.mesh.radialSegments + 1;
+            for (int j = 0; j < stride; j++)
+            {
+                Vector3 grain = data.vertices[j + stride] - data.vertices[j];
+                Assert.AreEqual(0f, Vector3.Dot(grain, data.normals[j]), 1e-5f);
+                Assert.Greater(data.normals[j].y, 0f);
+                Assert.AreEqual(1f, data.ground[j].x);
+                Assert.AreEqual(def.trunk.radius, data.ground[j].y);
+                for (int i = 1; i <= def.trunk.segments; i++)
+                    Assert.LessOrEqual(data.ground[i * stride + j].x, data.ground[(i - 1) * stride + j].x);
+                Assert.AreEqual(0f, data.ground[def.trunk.segments * stride + j].x);
+            }
+            def.roots.count = 0;
+            Assert.IsEmpty(TreeMeshBuilder.Build(TreeSkeleton.Generate(def), def).ground);
+        }
+
+        [Test]
         public void Roots_DontChangeTheRestOfTheTree()
         {
             var plain = TreeSkeleton.Generate(new TreeDefinition());

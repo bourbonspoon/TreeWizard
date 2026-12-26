@@ -18,10 +18,11 @@ namespace TreeWizard
 
     public class Branch
     {
-        /// <summary>0 for the trunk, 1+ for branch levels, <see cref="RootLevel"/> for roots.</summary>
+        /// <summary>0 for the trunk, 1+ for live branches, negative for roots and broken limbs.</summary>
         public int level;
 
         public const int RootLevel = -1;
+        public const int StubLevel = -2;
         /// <summary>Index of the parent in <see cref="TreeSkeleton.branches"/>, -1 for the trunk.</summary>
         public int parent = -1;
         /// <summary>Base radius, ignoring trunk flare. Drives how many sides the mesh gets.</summary>
@@ -79,7 +80,9 @@ namespace TreeWizard
         const float MaxWobble = 1.5f;         // radians, spread over a branch's segments
         const int LeafStream = 1000;
         const int LeafCountStream = 1001;
+        const int StubStream = 1500;
         const int RootStream = 2000;
+        const int ForkStream = 2001;
         const float RootTipRadius = 0.3f;     // fraction of a root's base radius
         const float MaxRootTurn = 100f;       // degrees of sideways snaking per root at full crookedness
 
@@ -121,6 +124,13 @@ namespace TreeWizard
                     longest = Mathf.Max(longest, skeleton.branches[b].Length);
                 for (var b = levelStart; b < levelEnd; b++)
                     skeleton.AddLeaves(b, def.leaves, def.seed, picker, longest);
+            }
+
+            if (trunk.stubs > 0)
+            {
+                var first = levels > 0 ? def.branchLevels[0] : null;
+                float crown = first != null && first.count > 0 ? Mathf.Min(first.start, first.end) : 1f;
+                skeleton.AddStubs(trunk, crown, def.seed);
             }
 
             if (def.roots != null && def.roots.count > 0)
@@ -175,6 +185,33 @@ namespace TreeWizard
             }
         }
 
+        // Old attachments survive below the live crown. Generate them after
+        // the living tree so changing their count never reshuffles its leaves.
+        void AddStubs(TrunkSettings trunk, float crown, int seed)
+        {
+            if (trunk.stubStart >= crown) return;
+            var rng = new Rng(Rng.Combine(seed, StubStream));
+            float offset = rng.Range(0f, 360f);
+            for (int i = 0; i < trunk.stubs; i++)
+            {
+                float t = (i + rng.Range(0.1f, 0.9f)) / trunk.stubs;
+                var at = branches[0].Sample(Mathf.Lerp(trunk.stubStart, crown, t));
+                float angle = offset + i * GoldenAngle + rng.Range(-28f, 28f);
+                var outward = AwayFrom(at, angle, 90f);
+                var dir = AwayFrom(at, angle, rng.Range(58f, 107f));
+                float roll = rng.Value();
+                float reach = trunk.radius * trunk.stubLength * Mathf.Lerp(0.14f, 1f, roll * roll);
+                float radius = Mathf.Max(at.radius * rng.Range(0.09f, 0.21f), MinRadius);
+                // Start inside the flutes, swell at the collar, then narrow to a blunt break.
+                var start = at.position + outward * (at.radius * 0.63f);
+                float length = at.radius * 0.46f + reach;
+                var stub = Grow(Branch.StubLevel, 0, start, dir, length, radius, 5,
+                    rng.Range(0.14f, 0.44f), rng.Range(-0.14f, 0.32f),
+                    u => radius * (0.62f + 0.55f * (1f - u) + 0.74f * Mathf.Exp(-14f * u * u)), rng.Fork());
+                branches.Add(stub);
+            }
+        }
+
         /// <summary>
         /// Roots fanning out around the base. Each starts inside the trunk sitting on the ground, runs outward
         /// snaking from side to side, and sinks: half buried part way along, fully buried at the tip, so no end shows.
@@ -182,6 +219,7 @@ namespace TreeWizard
         void AddRoots(TrunkSettings trunk, RootSettings s, int seed)
         {
             var rng = new Rng(Rng.Combine(seed, RootStream));
+            var forks = new Rng(Rng.Combine(seed, ForkStream));
             var azimuthOffset = rng.Range(0f, 360f);
             var baseRadius = Mathf.Max(trunk.radius * s.radius, MinRadius);
             var segments = Mathf.Max(2, s.segments);
@@ -191,6 +229,7 @@ namespace TreeWizard
             {
                 var heading = azimuthOffset + i * 360f / s.count + rng.Range(-0.4f, 0.4f) * 360f / s.count;
                 var scale = 1f + rng.Range(-1f, 1f) * s.lengthVariance;
+                if (s.buttress > 0f) scale = Mathf.Max(scale, 0.1f);
                 var length = trunk.radius * s.length * scale;
                 var thickness = baseRadius * Mathf.Sqrt(Mathf.Max(scale, 0.1f)); // long roots are thick ones
                 var root = new Branch { level = Branch.RootLevel, parent = 0, radius = thickness };
@@ -199,11 +238,14 @@ namespace TreeWizard
                 for (var n = 0; n <= segments; n++)
                 {
                     var u = (float)n / segments;
-                    var radius = thickness * Mathf.Lerp(1f, RootTipRadius, u);
+                    var radius = thickness * Mathf.Lerp(1f, Mathf.Lerp(RootTipRadius, 0.095f, s.buttress), u);
                     // Centre height in (squashed) root heights: +1 sits on the ground, 0 is half buried, -1 just under.
                     // Starts a little higher, so the root climbs onto the trunk's flare, and dives towards the end
                     // so the thin tip never shows.
                     var lift = (1.3f - 1.6f * u - (0.8f + 2f * s.depth) * u * u) * TreeMeshBuilder.RootSquash;
+                    // A tall rib at the collar, with a short buried tail. The mesh
+                    // flares the lower edge so this spine can stay above the soil.
+                    lift += s.buttress * (1.2f * Mathf.Exp(-4f * u) - 0.95f * u * u * u);
                     root.nodes.Add(new BranchNode
                     {
                         position = new Vector3(flat.x, radius * lift, flat.z),
@@ -212,15 +254,45 @@ namespace TreeWizard
                     heading += rng.Range(-1f, 1f) * turnPerStep;
                     flat += Quaternion.Euler(0f, heading, 0f) * Vector3.forward * step;
                 }
-                for (var n = 1; n < root.nodes.Count; n++)
-                {
-                    var node = root.nodes[n];
-                    node.distance = root.nodes[n - 1].distance + Vector3.Distance(root.nodes[n - 1].position, node.position);
-                    root.nodes[n] = node;
-                }
-                ComputeFrames(root.nodes);
-                branches.Add(root);
+                FinishRoot(root);
+                if (forks.Value() < s.forkChance)
+                    Fork(root, branches.Count - 1, s, forks.Fork());
             }
+        }
+
+        void Fork(Branch main, int parent, RootSettings settings, Rng rng)
+        {
+            float along = rng.Range(0.34f, 0.53f);
+            var start = main.Sample(along);
+            var side = rng.Value() < 0.5f ? -1f : 1f;
+            var dir = Vector3.ProjectOnPlane(start.tangent, Vector3.up).normalized;
+            dir = Quaternion.AngleAxis(side * rng.Range(28f, 55f), Vector3.up) * dir;
+            int steps = Mathf.Max(3, settings.segments / 2);
+            var length = main.Length * rng.Range(0.28f, 0.52f);
+            var root = new Branch { level = Branch.RootLevel, parent = parent, radius = start.radius * rng.Range(0.38f, 0.61f) };
+            var p = start.position;
+            for (int i = 0; i <= steps; i++)
+            {
+                float u = (float)i / steps;
+                float radius = root.radius * Mathf.Lerp(1f, 0.12f, u);
+                p.y = Mathf.Lerp(start.position.y, -root.radius * 0.38f, u * (1.6f - 0.6f * u));
+                root.nodes.Add(new BranchNode { position = p, radius = radius });
+                dir = Quaternion.AngleAxis(rng.Range(-23f, 23f) * settings.crookedness, Vector3.up) * dir;
+                p += dir * (length / steps);
+            }
+            FinishRoot(root);
+        }
+
+        void FinishRoot(Branch root)
+        {
+            for (var n = 1; n < root.nodes.Count; n++)
+            {
+                var node = root.nodes[n];
+                node.distance = root.nodes[n - 1].distance + Vector3.Distance(root.nodes[n - 1].position, node.position);
+                root.nodes[n] = node;
+            }
+            ComputeFrames(root.nodes);
+            branches.Add(root);
         }
 
         void AddLeaves(int branchIndex, LeafSettings s, int seed, CellPicker picker, float longestBranch)
