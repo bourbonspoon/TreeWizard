@@ -7,6 +7,13 @@
       "dependencies": {},
       "url": "https://packages.unity.com"
     },
+    "com.mattun.unicon": {
+      "version": "https://github.com/AtaruMatsudaira/Unicon.git?path=Packages/com.mattun.unicon#v1.3.0",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "22d68e0a46d99efad0c747e10cfabbc1c8d5702b"
+    },
     "com.treewizard.core": {
       "version": "file:com.treewizard.core",
       "depth": 0,
