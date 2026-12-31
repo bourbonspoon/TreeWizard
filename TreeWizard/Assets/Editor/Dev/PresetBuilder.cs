@@ -122,7 +122,7 @@ namespace TreeWizardDev
             roots = new RootSettings
             {
                 count = 8, radius = 0.45f, crookedness = 0.72f, segments = 12,
-                buttress = 0.88f, forkChance = 0.7f,
+                buttress = 0.88f, ribs = 0.9f, forkChance = 0.7f,
             },
             branchLevels = new[]
             {

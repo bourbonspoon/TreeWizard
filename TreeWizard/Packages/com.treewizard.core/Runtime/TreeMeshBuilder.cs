@@ -7,7 +7,7 @@ namespace TreeWizard
     /// Turns a <see cref="TreeSkeleton"/> into a <see cref="MeshData"/>: a tube per branch on the bark
     /// submesh and a double-sided card per leaf on the leaf submesh.
     /// </summary>
-    public static class TreeMeshBuilder
+    public static partial class TreeMeshBuilder
     {
         /// <summary>Root cross-sections are this tall for their radius, and wider by <see cref="RootSpread"/>: low, broad ridges.</summary>
         public const float RootSquash = 0.6f;
@@ -22,15 +22,18 @@ namespace TreeWizard
             {
                 int start = data.vertices.Count;
                 bool root = branch.level == Branch.RootLevel;
-                if (root && buttress > 0f)
-                    AddRidge(data, branch, def.mesh, buttress);
+                bool ribbed = branch.level == 0 && buttress > 0f && def.roots.ribs > 0f;
+                if (ribbed)
+                    AddRibbedTrunk(data, branch, skeleton, def);
+                else if (root && buttress > 0f)
+                    AddRidge(data, branch, def.mesh, buttress, def.roots.ribs);
                 else
                     AddBranch(data, branch, def.mesh, def.trunk.radius);
 
                 // A terrain shader can move each root to the ground directly under
                 // it. Ease that offset out along the trunk, well below the crown.
                 if (buttress <= 0f) continue;
-                if (branch.level == 0) TiltFlareNormals(data, start, branch, def.mesh.radialSegments);
+                if (!ribbed && branch.level == 0) TiltFlareNormals(data, start, branch, def.mesh.radialSegments);
                 float radius = Mathf.Max(0.001f, def.trunk.radius);
                 for (int i = start; i < data.vertices.Count; i++)
                 {
@@ -159,7 +162,7 @@ namespace TreeWizard
 
         // Rings stay vertical even where the root dives. Their broad feet reach
         // below the soil, with a thinner crest and a seam on the buried underside.
-        static void AddRidge(MeshData data, Branch branch, MeshSettings settings, float strength)
+        static void AddRidge(MeshData data, Branch branch, MeshSettings settings, float strength, float ribs)
         {
             bool fork = branch.parent != 0;
             int sides = Mathf.Clamp(settings.radialSegments / 2, 8, fork ? 10 : 18);
@@ -178,6 +181,9 @@ namespace TreeWizard
                 // The ridge tapers faster vertically than horizontally. A little
                 // asymmetry keeps the crest from being a perfectly straight pipe.
                 float high = RootSquash + strength * (fork ? 0.27f : 0.38f + 0.9f * (1f - u) * (1f - u));
+                // The raised spine reaches the foot of its trunk rib and fades well
+                // before the buried tip. Leave small trailing forks alone.
+                if (!fork) high += 1.8f * strength * ribs * Mathf.SmoothStep(1f, 0f, u / 0.72f);
                 float low = Mathf.Max(RootSquash * node.radius, node.position.y + 0.35f * node.radius);
                 float lean = 0.14f * strength * Mathf.Sin(u * 13.7f + branch.radius * 8f);
                 for (int j = 0; j <= sides; j++)

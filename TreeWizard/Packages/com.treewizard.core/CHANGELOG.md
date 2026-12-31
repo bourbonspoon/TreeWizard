@@ -5,6 +5,7 @@ All notable changes to this package are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- **Roots → Ribs** extends each main buttress into the lower trunk. The Redwood preset has it enabled. Existing designs keep their previous shape.
 - Package skeleton.
 - Tree generator: trunk with flare, up to three branch levels, and leaf cards (single or crossed), all driven by a seed.
 - `TreeWizardTree` component that rebuilds the mesh live as settings change.

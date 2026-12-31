@@ -33,6 +33,7 @@ MonoBehaviour:
       depth: 0.75
       crookedness: 0.72
       buttress: 0.88
+      ribs: 0.9
       forkChance: 0.7
       segments: 12
     branchLevels:

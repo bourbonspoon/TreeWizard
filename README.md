@@ -35,6 +35,7 @@ Drag to orbit, middle-drag to pan and scroll to zoom. **Tree** (F) fits the tree
 
 - **Trunk → Stubs** adds snapped, leafless limbs between **Stub Start** and the lowest live branch level. **Stub Length** is measured in trunk radii. If the crown begins below the selected start, there is no room for stubs.
 - **Roots → Buttress** raises tapered ridges at the trunk. **Fork Chance** is the probability of a side root on each main root. Both default to zero for existing designs. All three additions use random streams separate from the living branches and foliage.
+- **Roots → Ribs** carries each main root up the trunk and pulls the flare inward between roots. Start with Redwood, press R and set Ribs to zero to compare the original shape. Raise Buttress and Ribs together for a deep fold. Try 20 or more radial segments for close views. The extra sides stop above the roots. Existing designs default to zero and the crown stays the same at any setting.
 - **Slope (°)** previews how the ground weights react to a hillside. Choose Redwood or a design with roots and a positive Buttress value. Press R and drag the slope from −30° to +30°. Enter zero to level it. The preview leaves the seed, saved design and FBX unchanged.
 - **Baked Unity meshes** with buttresses store ground fitting data in the bark mesh's fourth UV set (`TEXCOORD3`). X is the displacement weight, 1 on roots and fading to 0 up the trunk. Y is the unflared trunk radius in model units. A host shader can use these to follow uneven terrain. The stock material and FBX export use the generated geometry.
 

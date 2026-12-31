@@ -97,6 +97,9 @@ namespace TreeWizard
         [Tooltip("Raised, fluted ridges merging into the trunk and spreading at the soil. Zero keeps the original round roots.")]
         [Range(0f, 1f)] public float buttress;
 
+        [Tooltip("Carry each primary root up the lower trunk as a tall rib. Needs Buttress above zero. Try 20 or more trunk sides on a large tree.")]
+        [Range(0f, 1f)] public float ribs;
+
         [Tooltip("Chance of a finer, sideways fork on each surface root. Independent of the crown seed.")]
         [Range(0f, 1f)] public float forkChance;
 
