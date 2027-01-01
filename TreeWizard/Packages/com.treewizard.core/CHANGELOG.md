@@ -5,6 +5,8 @@ All notable changes to this package are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- **Old Redwood** includes eight new needle sprays, a broader trunk and a canopy that varies with the seed. The existing Redwood preset keeps its original leaf atlas.
+- **Crown Variation** and **Deadwood** in Trunk shape the main limbs and the broken forks beneath them. **Upsweep** bends branch tips up toward the light. All three settings default to zero.
 - **Roots → Ribs** extends each main buttress into the lower trunk. The Redwood preset has it enabled. Existing designs keep their previous shape.
 - Package skeleton.
 - Tree generator: trunk with flare, up to three branch levels, and leaf cards (single or crossed), all driven by a seed.

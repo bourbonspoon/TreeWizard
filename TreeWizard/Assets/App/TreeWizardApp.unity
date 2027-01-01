@@ -159,6 +159,11 @@ MonoBehaviour:
       flare: 0.6
       flareHeight: 0.1
       crookedness: 0.15
+      stubs: 0
+      stubStart: 0.12
+      stubLength: 1.65
+      deadwood: 0
+      crownVariation: 0
       segments: 10
     roots:
       count: 0
@@ -168,6 +173,7 @@ MonoBehaviour:
       depth: 0.3
       crookedness: 0.5
       buttress: 0
+      ribs: 0
       forkChance: 0
       segments: 6
     branchLevels:
@@ -183,6 +189,7 @@ MonoBehaviour:
       lengthVariance: 0.2
       radius: 0.55
       gravity: 0.15
+      upsweep: 0
       crookedness: 0.2
       segments: 6
     - count: 6
@@ -197,6 +204,7 @@ MonoBehaviour:
       lengthVariance: 0.2
       radius: 0.6
       gravity: 0.05
+      upsweep: 0
       crookedness: 0.2
       segments: 4
     leaves:
@@ -334,6 +342,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 27576bd1d1b9c45f683171bb032ad908, type: 2}
   - {fileID: 11400000, guid: a1240d6aa6567471aaf941181e79e79a, type: 2}
   - {fileID: 11400000, guid: d4d12e3efca9f42dabc79a392adf2dac, type: 2}
+  - {fileID: 11400000, guid: 32f2efc1adf974dbaa9cc107a6b34bd3, type: 2}
 --- !u!114 &1458113733
 MonoBehaviour:
   m_ObjectHideFlags: 0

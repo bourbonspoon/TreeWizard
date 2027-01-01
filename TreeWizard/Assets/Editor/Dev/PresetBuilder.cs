@@ -27,6 +27,7 @@ namespace TreeWizardDev
             public string Name;
             public string[] LeafSheetPrefixes;
             public string BarkFile;
+            public string BarkFrom;
             public Func<TreeDefinition> Definition;
             /// <summary>Multiplies the leaf texture, e.g. to darken bright source sheets.</summary>
             public Color LeafTint = Color.white;
@@ -62,6 +63,14 @@ namespace TreeWizardDev
                 LeafSheetPrefixes = new[] { "redwood-branches" }, // whole spreading branches: single fronds read as giant fern leaves from below
                 BarkFile = "redwood-bark-seamless-1.png", // redwood-bark-1 with its top and bottom blended to tile
                 Definition = Redwood,
+            },
+            new Species
+            {
+                Name = "Old Redwood",
+                LeafSheetPrefixes = new[] { "coast-redwood-" },
+                BarkFrom = "Redwood",
+                LeafTint = new Color(0.95f, 0.99f, 1.09f),
+                Definition = OldRedwood,
             },
         };
 
@@ -143,6 +152,35 @@ namespace TreeWizardDev
             mesh = new MeshSettings { radialSegments = 28, minRadialSegments = 5, trunkTiles = 3, fluting = 0.82f },
         };
 
+        // A thicker, weathered tree, with a lifted skirt on the exposed side.
+        // Retain the original Redwood and its eight leaf cells for saved designs.
+        static TreeDefinition OldRedwood()
+        {
+            var tree = Redwood();
+            tree.trunk.radius = 1.72f;
+            tree.trunk.stubLength = 1.44f;
+            tree.trunk.deadwood = 0.66f;
+            tree.trunk.crownVariation = 0.9f;
+            tree.trunk.crookedness = 0.071f;
+            tree.roots.length = 3.9f;
+            var limbs = tree.branchLevels[0];
+            limbs.start = 0.405f;
+            limbs.length = 0.289f;
+            limbs.angleVariance = 12f;
+            limbs.gravity = 0.36f;
+            limbs.upsweep = 0.48f;
+            limbs.radius = 0.226f;
+            var sprays = tree.leaves;
+            sprays.count = 27;
+            sprays.size = 4.04f;
+            sprays.start = 0.19f;
+            sprays.flatten = 0.59f;
+            sprays.angle = 54f;
+            sprays.outward = 0.33f;
+            sprays.followLength = 0.67f;
+            return tree;
+        }
+
         static TreeDefinition Spruce() => new TreeDefinition
         {
             trunk = new TrunkSettings
@@ -214,8 +252,9 @@ namespace TreeWizardDev
             var dir = $"{Presets}/{species.Name}";
             Directory.CreateDirectory(dir);
             var atlas = BuildAtlas(species, $"{dir}/{species.Name}Leaves.asset");
-            var barkTexture = BuildBark(species, $"{dir}/{species.Name}Bark.jpg", $"{dir}/{species.Name}BarkNormal.png", out var barkNormal);
-            var bark = TreeMaterial($"{dir}/{species.Name}Bark.mat", barkTexture, false, barkNormal);
+            var bark = BarkMaterial(species, dir);
+            var barkTexture = bark.GetTexture("_BaseMap");
+            var barkNormal = bark.GetTexture("_BumpMap");
             var leaves = TreeMaterial($"{dir}/{species.Name}Leaves.mat", atlas.texture, true, tint: species.LeafTint);
 
             var path = $"{dir}/{species.Name}.asset";
@@ -233,6 +272,20 @@ namespace TreeWizardDev
             AssetDatabase.SaveAssets();
             Debug.Log($"[PresetBuilder] {species.Name}: {atlas.cells.Count} leaf cells ({atlas.cells.Count(c => c.autumn)} autumn), " +
                       $"{atlas.texture.width}px atlas, bark {(barkTexture != null ? barkTexture.width + "px" : "none")}, normal map {(barkNormal != null ? "yes" : "no")}");
+        }
+
+        static Material BarkMaterial(Species species, string dir)
+        {
+            if (species.BarkFrom != null)
+            {
+                var source = species.BarkFrom;
+                var shared = AssetDatabase.LoadAssetAtPath<Material>($"{Presets}/{source}/{source}Bark.mat");
+                if (shared == null)
+                    throw new FileNotFoundException($"Build the {source} preset before {species.Name}.");
+                return shared;
+            }
+            var bark = BuildBark(species, $"{dir}/{species.Name}Bark.jpg", $"{dir}/{species.Name}BarkNormal.png", out var normal);
+            return TreeMaterial($"{dir}/{species.Name}Bark.mat", bark, false, normal);
         }
 
         static LeafAtlas BuildAtlas(Species species, string assetPath)

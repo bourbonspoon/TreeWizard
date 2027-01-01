@@ -1,0 +1,96 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 81bebe2ad68b7495e824ec721fa5be84, type: 3}
+  m_Name: Old RedwoodLeaves
+  m_EditorClassIdentifier: TreeWizard.Runtime::TreeWizard.LeafAtlas
+  texture: {fileID: 2800000, guid: 4ee4977fec6fa4c7fa1c76de55f20ef6, type: 3}
+  cells:
+  - uvRect:
+      serializedVersion: 2
+      x: 0.32470703
+      y: 0.6616211
+      width: 0.32373047
+      height: 0.3227539
+    pivot: {x: 0.7253311, y: 0.008040201}
+    aspect: 1.0020101
+    autumn: 0
+    weight: 1
+  - uvRect:
+      serializedVersion: 2
+      x: 0
+      y: 0.6616211
+      width: 0.32470703
+      height: 0.3232422
+    pivot: {x: 0.45, y: 0.008032128}
+    aspect: 1.004016
+    autumn: 0
+    weight: 1
+  - uvRect:
+      serializedVersion: 2
+      x: 0.3227539
+      y: 0
+      width: 0.3227539
+      height: 0.32763672
+    pivot: {x: 0.6661737, y: 0.007920792}
+    aspect: 0.9851485
+    autumn: 0
+    weight: 1
+  - uvRect:
+      serializedVersion: 2
+      x: 0.6455078
+      y: 0
+      width: 0.31982422
+      height: 0.32763672
+    pivot: {x: 0.5725152, y: 0.007920792}
+    aspect: 0.9762376
+    autumn: 0
+    weight: 1
+  - uvRect:
+      serializedVersion: 2
+      x: 0.64990234
+      y: 0.33398438
+      width: 0.32421875
+      height: 0.3256836
+    pivot: {x: 0.6980928, y: 0.007968128}
+    aspect: 0.9950199
+    autumn: 0
+    weight: 1
+  - uvRect:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 0.3227539
+      height: 0.33398438
+    pivot: {x: 0.34673366, y: 0.0077745384}
+    aspect: 0.9669582
+    autumn: 0
+    weight: 1
+  - uvRect:
+      serializedVersion: 2
+      x: 0
+      y: 0.33398438
+      width: 0.32861328
+      height: 0.32763672
+    pivot: {x: 0.6676771, y: 0.007920792}
+    aspect: 1.0019802
+    autumn: 0
+    weight: 1
+  - uvRect:
+      serializedVersion: 2
+      x: 0.32861328
+      y: 0.33398438
+      width: 0.32128906
+      height: 0.32763672
+    pivot: {x: 0.45210442, y: 0.007928642}
+    aspect: 0.98116946
+    autumn: 0
+    weight: 1

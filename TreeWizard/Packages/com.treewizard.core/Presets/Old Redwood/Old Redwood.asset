@@ -1,0 +1,79 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1789ede45cbf141819cdbeff493ff98f, type: 3}
+  m_Name: Old Redwood
+  m_EditorClassIdentifier: TreeWizard.Runtime::TreeWizard.TreePreset
+  definition:
+    seed: 1
+    trunk:
+      height: 55
+      radius: 1.72
+      tipRadius: 0.022
+      flare: 0.9
+      flareHeight: 0.078
+      crookedness: 0.071
+      stubs: 12
+      stubStart: 0.11
+      stubLength: 1.44
+      deadwood: 0.66
+      crownVariation: 0.9
+      segments: 47
+    roots:
+      count: 8
+      length: 3.9
+      lengthVariance: 0.3
+      radius: 0.45
+      depth: 0.75
+      crookedness: 0.72
+      buttress: 0.88
+      ribs: 0.9
+      forkChance: 0.7
+      segments: 12
+    branchLevels:
+    - count: 64
+      start: 0.405
+      end: 0.998
+      angle: 86
+      angleVariance: 12
+      tipLift: 0.58
+      flatten: 0
+      length: 0.289
+      lengthAtEnd: 0.178
+      lengthVariance: 0.28
+      radius: 0.226
+      gravity: 0.36
+      upsweep: 0.48
+      crookedness: 0.255
+      segments: 8
+    leaves:
+      enabled: 1
+      count: 27
+      start: 0.19
+      size: 4.04
+      sizeVariance: 0.34
+      followLength: 0.67
+      minimumCount: 8
+      angle: 54
+      flatten: 0.59
+      shape: 2
+      outward: 0.33
+      canopyNormals: 0.64
+      autumn: 0
+      cellWeights: []
+    mesh:
+      radialSegments: 28
+      minRadialSegments: 5
+      trunkTiles: 3
+      fluting: 0.82
+  barkMaterial: {fileID: 2100000, guid: 7add7ba15dbf2407eac4882b09ac96bb, type: 2}
+  leafMaterial: {fileID: 2100000, guid: 88cc792d76ff34fc9848e58b7ec76e6d, type: 2}
+  leafAtlas: {fileID: 11400000, guid: a359a230db5e84df99ec87a36d39c64c, type: 2}

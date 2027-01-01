@@ -67,8 +67,14 @@ namespace TreeWizard
         [Tooltip("Lowest branch remnant, as a fraction of trunk height.")]
         [Range(0f, 1f)] public float stubStart = 0.12f;
 
-        [Tooltip("How far the longest remnant reaches beyond the bark, in trunk radii.")]
+        [Tooltip("Maximum reach of a simple stub in trunk radii. Forked deadwood can reach farther.")]
         [Range(0.2f, 5f)] public float stubLength = 1.65f;
+
+        [Tooltip("Chance that upper stubs keep a longer, bare limb with broken forks. Requires Stubs below the live crown.")]
+        [Range(0f, 1f)] public float deadwood;
+
+        [Tooltip("Vary the width, exposed side and lower edge of the crown with the seed. Only affects the first branch level.")]
+        [Range(0f, 1f)] public float crownVariation;
 
         [Tooltip("Rings along the trunk.")]
         [Range(2, 64)] public int segments = 10;
@@ -143,6 +149,9 @@ namespace TreeWizard
 
         [Tooltip("Positive droops towards the ground, negative reaches up.")]
         [Range(-1f, 1f)] public float gravity = 0.15f;
+
+        [Tooltip("Turn the outer part of the branch back toward the sky. Combine with positive gravity for a hanging bough with a lifted tip.")]
+        [Range(0f, 1f)] public float upsweep;
 
         [Range(0f, 1f)] public float crookedness = 0.2f;
 

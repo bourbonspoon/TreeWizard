@@ -80,7 +80,9 @@ namespace TreeWizard
         const float MaxWobble = 1.5f;         // radians, spread over a branch's segments
         const int LeafStream = 1000;
         const int LeafCountStream = 1001;
+        const int CrownStream = 1242;
         const int StubStream = 1500;
+        const int DeadwoodStream = 1501;
         const int RootStream = 2000;
         const int ForkStream = 2001;
         const float RootTipRadius = 0.3f;     // fraction of a root's base radius
@@ -108,7 +110,7 @@ namespace TreeWizard
 
                 var next = skeleton.branches.Count;
                 for (var p = levelStart; p < levelEnd; p++)
-                    skeleton.AddChildren(p, level, settings, def.seed);
+                    skeleton.AddChildren(p, level, settings, def.seed, level == 1 ? trunk.crownVariation : 0f);
 
                 if (skeleton.branches.Count == next)
                     break;
@@ -150,9 +152,37 @@ namespace TreeWizard
             return Mathf.Max(r, MinRadius);
         }
 
-        void AddChildren(int parentIndex, int level, BranchLevelSettings s, int seed)
+        // A shared envelope lets neighbouring limbs respond to the same opening in the
+        // stand. Its own stream keeps whole-tree variation independent of twig placement.
+        readonly struct CrownProfile
+        {
+            readonly float facing, width, skirt, band, phase;
+
+            public CrownProfile(int seed)
+            {
+                var rng = new Rng(Rng.Combine(seed, CrownStream));
+                facing = rng.Range(0f, 2f * Mathf.PI);
+                width = rng.Range(0.93f, 1.28f);
+                band = rng.Range(2.8f, 5.6f) * (2f * Mathf.PI);
+                phase = rng.Range(0f, 2f * Mathf.PI);
+                skirt = rng.Range(-0.14f, 0.36f);
+            }
+
+            public float Reach(float height, float azimuth)
+            {
+                float side = Mathf.Cos(azimuth * Mathf.Deg2Rad - facing + height * 1.7f);
+                float gap = Mathf.Cos(height * band + phase + side * 1.3f);
+                float edge = Mathf.SmoothStep(0.42f, 1f, (height - skirt + side * 0.09f) / 0.24f + 0.74f);
+                float length = width * (0.99f + 0.28f * side + 0.19f * gap) * edge;
+                // Leave the leader intact above the last tier.
+                return Mathf.Lerp(Mathf.Clamp(length, 0.26f, 1.36f), 1f, height * height * height);
+            }
+        }
+
+        void AddChildren(int parentIndex, int level, BranchLevelSettings s, int seed, float variation)
         {
             var parent = branches[parentIndex];
+            var crown = variation > 0f ? new CrownProfile(seed) : default;
             var rng = new Rng(Rng.Combine(Rng.Combine(seed, level), parentIndex));
             var start = Mathf.Min(s.start, s.end);
             var end = Mathf.Max(s.start, s.end);
@@ -174,13 +204,15 @@ namespace TreeWizard
 
                 var length = parent.Length * s.length * Mathf.Lerp(1f, s.lengthAtEnd, f)
                              * (1f + rng.Range(-1f, 1f) * s.lengthVariance);
+                if (variation > 0f)
+                    length *= Mathf.Lerp(1f, crown.Reach(f, azimuth), variation);
                 var growRng = rng.Fork(); // drawn every iteration so skipped branches don't reshuffle the rest
                 if (length < 0.01f)
                     continue;
 
                 var radius = Mathf.Max(at.radius * s.radius, MinRadius);
                 var branch = Grow(level, parentIndex, at.position, direction, length, radius, Mathf.Max(2, s.segments),
-                    s.crookedness, s.gravity, u => Mathf.Lerp(radius, radius * BranchTipRadius, u), growRng);
+                    s.crookedness, s.gravity, u => Mathf.Lerp(radius, radius * BranchTipRadius, u), growRng, s.upsweep);
                 branches.Add(branch);
             }
         }
@@ -205,10 +237,48 @@ namespace TreeWizard
                 // Start inside the flutes, swell at the collar, then narrow to a blunt break.
                 var start = at.position + outward * (at.radius * 0.63f);
                 float length = at.radius * 0.46f + reach;
-                var stub = Grow(Branch.StubLevel, 0, start, dir, length, radius, 5,
-                    rng.Range(0.14f, 0.44f), rng.Range(-0.14f, 0.32f),
-                    u => radius * (0.62f + 0.55f * (1f - u) + 0.74f * Mathf.Exp(-14f * u * u)), rng.Fork());
-                branches.Add(stub);
+                float bend = rng.Range(0.14f, 0.44f);
+                float gravity = rng.Range(-0.14f, 0.32f);
+                var growth = rng.Fork();
+                if (trunk.deadwood > 0f)
+                {
+                    // Make a separate decision at each attachment. Adding a fork
+                    // must not change the lengths or bearings of later stubs.
+                    var dead = new Rng(Rng.Combine(Rng.Combine(seed, DeadwoodStream), i));
+                    if (start.y > at.radius * 2.5f && dead.Value() < trunk.deadwood * Mathf.SmoothStep(0f, 1f, 1.8f * t))
+                    {
+                        AddDeadwood(start, dir, Mathf.Max(at.radius, trunk.radius * trunk.stubLength), radius, dead);
+                        continue;
+                    }
+                }
+                branches.Add(Grow(Branch.StubLevel, 0, start, dir, length, radius, 5, bend, gravity,
+                    u => radius * (0.62f + 0.55f * (1f - u) + 0.74f * Mathf.Exp(-14f * u * u)), growth));
+            }
+        }
+
+        // The older part remains as a heavy collar. A few splintered side
+        // branches survive farther out, clear of the trunk and below the foliage.
+        void AddDeadwood(Vector3 start, Vector3 direction, float reach, float radius, Rng rng)
+        {
+            float length = Mathf.Min(start.y * 0.68f, reach * rng.Range(1.7f, 3.6f));
+            int id = branches.Count;
+            var branch = Grow(Branch.StubLevel, 0, start, direction, length, radius, 8,
+                rng.Range(0.37f, 0.62f), rng.Range(-0.07f, 0.38f),
+                u => radius * (1.16f - u + 0.71f * Mathf.Exp(-44f * u * u)), rng.Fork());
+            branches.Add(branch);
+
+            int count = 3 + (int)(rng.Value() * 4f);
+            float offset = rng.Range(0f, 360f);
+            for (int j = 0; j < count; j++)
+            {
+                float t = Mathf.Lerp(0.37f, 0.94f, (j + rng.Range(0.08f, 0.92f)) / count);
+                var at = branch.Sample(t);
+                float azimuth = offset + j * GoldenAngle + rng.Range(-23f, 23f);
+                var dir = AwayFrom(at, azimuth, rng.Range(28f, 72f));
+                float r = Mathf.Max(MinRadius, at.radius * rng.Range(0.26f, 0.51f));
+                float span = length * rng.Range(0.055f, 0.36f) * (1f - 0.5f * t);
+                branches.Add(Grow(Branch.StubLevel, id, at.position, dir, span, r, 3,
+                    0.55f, rng.Range(-0.28f, 0.18f), u => r * Mathf.Lerp(1.24f, 0.22f, u), rng.Fork()));
             }
         }
 
@@ -416,7 +486,7 @@ namespace TreeWizard
         }
 
         static Branch Grow(int level, int parent, Vector3 origin, Vector3 direction, float length, float radius,
-            int segments, float crookedness, float gravity, Func<float, float> radiusAt, Rng rng)
+            int segments, float crookedness, float gravity, Func<float, float> radiusAt, Rng rng, float upsweep = 0f)
         {
             var branch = new Branch { level = level, parent = parent, radius = radius };
             var position = origin;
@@ -436,6 +506,13 @@ namespace TreeWizard
                 });
                 dir = Vector3.RotateTowards(dir, rng.OnUnitSphere(), wobblePerStep, 0f);
                 dir = Vector3.RotateTowards(dir, pull, bendPerStep, 0f);
+                if (upsweep > 0f)
+                {
+                    // Bend incrementally so the arc length and attachment distances stay fixed.
+                    float f = (i + 0.5f) / segments;
+                    float lift = Mathf.Clamp01((f - 0.5f) * 2f);
+                    dir = Vector3.RotateTowards(dir, Vector3.up, upsweep * 2f * Mathf.PI * lift / segments, 0f);
+                }
                 position += dir * step;
             }
 
