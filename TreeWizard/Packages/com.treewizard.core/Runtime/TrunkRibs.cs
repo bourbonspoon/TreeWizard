@@ -62,10 +62,11 @@ namespace TreeWizard
             float strength = definition.roots.ribs * definition.roots.buttress;
             float tiles = Mathf.Max(1, mesh.trunkTiles);
             float tile = 2f * Mathf.PI * trunk.radius / tiles;
+            float fold = definition.roots.fuseRoots ? Mathf.Min(height * 0.32f, 1.12f * trunk.radius) : 0f;
             for (int i = 0; i < rows; i++)
             {
                 float t = i / (float)rows;
-                var node = trunk.Sample(t * height / trunk.Length);
+                var node = trunk.Sample((fold + t * (height - fold)) / trunk.Length);
                 var across = Vector3.Cross(node.tangent, node.normal);
                 float h = node.distance / trunk.radius;
                 float flute = mesh.fluting * Mathf.Exp(-h / 3f);
@@ -82,6 +83,7 @@ namespace TreeWizard
                     float valley = 1f;
                     foreach (var rib in ribs) valley *= 1f - rib.Rise(outward, h);
                     float extension = trunk.radius * (1.54f + 0.18f * Mathf.Cos(a * 9f)) * (1f - valley);
+                    if (definition.roots.fuseRoots) extension *= 1f + 0.28f * (1f - t) * (1f - t);
                     float r = node.radius * profile + weight * (extension - 0.69f * flare);
                     Vector3 point = node.position + outward * r;
                     if (j > 0) used += Vector3.Distance(data.vertices[data.vertices.Count - 1], point);
@@ -98,6 +100,8 @@ namespace TreeWizard
                 }
             }
             JoinRings(data, upper, first, sides, rows);
+            if (definition.roots.fuseRoots)
+                AddFusedRoots(data, first, sides, skeleton, definition, tile, trunk.Sample(fold / trunk.Length).position);
         }
 
         static void JoinRings(MeshData data, int upper, int first, int sides, int rows)

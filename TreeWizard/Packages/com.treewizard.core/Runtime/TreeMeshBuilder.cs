@@ -4,8 +4,8 @@ using UnityEngine;
 namespace TreeWizard
 {
     /// <summary>
-    /// Turns a <see cref="TreeSkeleton"/> into a <see cref="MeshData"/>: a tube per branch on the bark
-    /// submesh and a double-sided card per leaf on the leaf submesh.
+    /// Turns a <see cref="TreeSkeleton"/> into bark geometry and double-sided leaf cards.
+    /// With fused buttresses, the roots and lower trunk share a continuous surface.
     /// </summary>
     public static partial class TreeMeshBuilder
     {
@@ -18,11 +18,13 @@ namespace TreeWizard
         {
             var data = new MeshData();
             float buttress = def.roots != null && def.roots.count > 0 ? def.roots.buttress : 0f;
+            bool ribs = buttress > 0f && def.roots.ribs > 0f;
             foreach (var branch in skeleton.branches)
             {
                 int start = data.vertices.Count;
                 bool root = branch.level == Branch.RootLevel;
-                bool ribbed = branch.level == 0 && buttress > 0f && def.roots.ribs > 0f;
+                if (root && ribs && def.roots.fuseRoots) continue;
+                bool ribbed = branch.level == 0 && ribs;
                 if (ribbed)
                     AddRibbedTrunk(data, branch, skeleton, def);
                 else if (root && buttress > 0f)

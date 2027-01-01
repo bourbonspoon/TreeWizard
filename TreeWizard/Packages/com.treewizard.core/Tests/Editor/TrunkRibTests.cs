@@ -83,8 +83,66 @@ namespace TreeWizard.Editor.Tests
             foreach (var root in skeleton.branches.Where(b => b.level == Branch.RootLevel))
                 count -= root.nodes.Count * (Mathf.Clamp(sides / 2, 8, root.parent == 0 ? 18 : 10) + 1);
 
+            AssertClosed(data, def, count, false);
+        }
+
+        [TestCase(3, 2, 7)]
+        [TestCase(9, 10, 41)]
+        [TestCase(28, 47, 1)]
+        [TestCase(29, 47, 7)]
+        [TestCase(32, 64, 13)]
+        public void FusedRoots_ShareTheTrunkAndBuryTheOuterRim(int sides, int segments, int seed)
+        {
+            var def = Giant();
+            def.seed = seed;
+            def.trunk.crookedness = 0.1f;
+            def.branchLevels = null;
+            def.leaves.enabled = false;
+            def.trunk.segments = segments;
+            def.mesh.radialSegments = sides;
+            def.roots.fuseRoots = true;
+            def.roots.forkChance = 1f;
+            var data = TreeGenerator.Generate(def);
+            Assert.AreEqual(data.vertices.Count, data.ground.Count);
+            Assert.IsTrue(data.normals.All(n => Mathf.Abs(n.sqrMagnitude - 1f) < 1e-4f));
+            Assert.IsTrue(data.uvs.All(p => float.IsFinite(p.x) && float.IsFinite(p.y)));
+            AssertClosed(data, def, data.vertices.Count, true);
+            var tris = data.Triangles(MeshData.BarkSubmesh);
+            for (int i = 0; i < tris.Count; i += 3)
+            {
+                int a = tris[i], b = tris[i + 1], c = tris[i + 2];
+                var cross = Vector3.Cross(data.vertices[b] - data.vertices[a], data.vertices[c] - data.vertices[a]);
+                Assert.Greater(cross.sqrMagnitude, 1e-13f);
+                var u = data.uvs[b] - data.uvs[a];
+                var v = data.uvs[c] - data.uvs[a];
+                Assert.Greater(u.x * v.y - u.y * v.x, 0f, $"UV fold at {a}, {b}, {c}");
+            }
+        }
+
+        [Test]
+        public void FuseRoots_RequiresBothButtressAndRibsAndPreservesCrown()
+        {
+            var def = Giant();
+            var plain = TreeGenerator.Generate(def);
+            def.roots.fuseRoots = true;
+            var fused = TreeGenerator.Generate(def);
+            Assert.AreNotEqual(plain.ground.Count, fused.ground.Count);
+            CollectionAssert.AreEqual(plain.vertices.Skip(plain.ground.Count), fused.vertices.Skip(fused.ground.Count));
+            CollectionAssert.AreEqual(plain.vertices.Where(v => v.y > 12f), fused.vertices.Where(v => v.y > 12f));
+            foreach (bool ribs in new[] { true, false })
+            {
+                def.roots.buttress = ribs ? 0f : 1f;
+                def.roots.ribs = ribs ? 1f : 0f;
+                var old = def.Clone();
+                old.roots.fuseRoots = false;
+                CollectionAssert.AreEqual(TreeGenerator.Generate(old).vertices, TreeGenerator.Generate(def).vertices);
+            }
+        }
+
+        static void AssertClosed(MeshData data, TreeDefinition def, int count, bool fused)
+        {
             // Weld the two UV edges for the purpose of the topology check. The
-            // lower rim at ground level is the trunk's only open boundary.
+            // lower rim is the trunk's only open boundary.
             var weld = new int[count];
             int start = 0;
             for (int i = 0; i < count; i++)
@@ -113,11 +171,15 @@ namespace TreeWizard.Editor.Tests
             {
                 if (edge.Value == 2) continue;
                 Assert.AreEqual(1, edge.Value);
-                Assert.AreEqual(0f, data.vertices[edge.Key.Item1].y, 1e-6f);
-                Assert.AreEqual(0f, data.vertices[edge.Key.Item2].y, 1e-6f);
+                foreach (int i in new[] { edge.Key.Item1, edge.Key.Item2 })
+                {
+                    Assert.AreEqual(new Vector2(1f, def.trunk.radius), data.ground[i]);
+                    if (fused) Assert.Less(data.vertices[i].y, 0f);
+                    else Assert.AreEqual(0f, data.vertices[i].y, 1e-6f);
+                }
                 boundary++;
             }
-            Assert.AreEqual(2 * sides, boundary);
+            Assert.AreEqual((fused ? 4 : 2) * def.mesh.radialSegments, boundary);
         }
     }
 }

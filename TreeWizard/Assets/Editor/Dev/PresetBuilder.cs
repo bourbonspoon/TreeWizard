@@ -27,7 +27,8 @@ namespace TreeWizardDev
             public string Name;
             public string[] LeafSheetPrefixes;
             public string BarkFile;
-            public string BarkFrom;
+            public int BarkSize = 1024;
+            public Color BarkTint = Color.white;
             public Func<TreeDefinition> Definition;
             /// <summary>Multiplies the leaf texture, e.g. to darken bright source sheets.</summary>
             public Color LeafTint = Color.white;
@@ -68,7 +69,9 @@ namespace TreeWizardDev
             {
                 Name = "Old Redwood",
                 LeafSheetPrefixes = new[] { "coast-redwood-" },
-                BarkFrom = "Redwood",
+                BarkFile = "old-redwood-bark-911.jpg",
+                BarkSize = 2048,
+                BarkTint = new Color(0.94f, 0.845f, 0.79f),
                 LeafTint = new Color(0.95f, 0.99f, 1.09f),
                 Definition = OldRedwood,
             },
@@ -163,6 +166,8 @@ namespace TreeWizardDev
             tree.trunk.crownVariation = 0.9f;
             tree.trunk.crookedness = 0.071f;
             tree.roots.length = 3.9f;
+            tree.roots.fuseRoots = true;
+            tree.mesh.trunkTiles = 4;
             var limbs = tree.branchLevels[0];
             limbs.start = 0.405f;
             limbs.length = 0.289f;
@@ -252,9 +257,8 @@ namespace TreeWizardDev
             var dir = $"{Presets}/{species.Name}";
             Directory.CreateDirectory(dir);
             var atlas = BuildAtlas(species, $"{dir}/{species.Name}Leaves.asset");
-            var bark = BarkMaterial(species, dir);
-            var barkTexture = bark.GetTexture("_BaseMap");
-            var barkNormal = bark.GetTexture("_BumpMap");
+            var barkTexture = BuildBark(species, $"{dir}/{species.Name}Bark.jpg", $"{dir}/{species.Name}BarkNormal.png", out var barkNormal);
+            var bark = TreeMaterial($"{dir}/{species.Name}Bark.mat", barkTexture, false, barkNormal, species.BarkTint);
             var leaves = TreeMaterial($"{dir}/{species.Name}Leaves.mat", atlas.texture, true, tint: species.LeafTint);
 
             var path = $"{dir}/{species.Name}.asset";
@@ -272,20 +276,6 @@ namespace TreeWizardDev
             AssetDatabase.SaveAssets();
             Debug.Log($"[PresetBuilder] {species.Name}: {atlas.cells.Count} leaf cells ({atlas.cells.Count(c => c.autumn)} autumn), " +
                       $"{atlas.texture.width}px atlas, bark {(barkTexture != null ? barkTexture.width + "px" : "none")}, normal map {(barkNormal != null ? "yes" : "no")}");
-        }
-
-        static Material BarkMaterial(Species species, string dir)
-        {
-            if (species.BarkFrom != null)
-            {
-                var source = species.BarkFrom;
-                var shared = AssetDatabase.LoadAssetAtPath<Material>($"{Presets}/{source}/{source}Bark.mat");
-                if (shared == null)
-                    throw new FileNotFoundException($"Build the {source} preset before {species.Name}.");
-                return shared;
-            }
-            var bark = BuildBark(species, $"{dir}/{species.Name}Bark.jpg", $"{dir}/{species.Name}BarkNormal.png", out var normal);
-            return TreeMaterial($"{dir}/{species.Name}Bark.mat", bark, false, normal);
         }
 
         static LeafAtlas BuildAtlas(Species species, string assetPath)
@@ -312,8 +302,12 @@ namespace TreeWizardDev
             var source = Path.Combine(RawTextures, species.BarkFile);
             if (File.Exists(source))
             {
-                var texture = TextureImport.Load(source, BarkSize); // larger sources only bloat the package: it's imported at this size
-                File.WriteAllBytes(assetPath, texture.EncodeToJPG(90));
+                var texture = TextureImport.Load(source, species.BarkSize); // larger sources only bloat the package: it's imported at this size
+                // Preserve a finished JPEG tile without a second lossy encode.
+                if (Path.GetExtension(source).Equals(".jpg", StringComparison.OrdinalIgnoreCase))
+                    File.Copy(source, assetPath, true);
+                else
+                    File.WriteAllBytes(assetPath, texture.EncodeToJPG(90));
 
                 var normals = new Texture2D(texture.width, texture.height, TextureFormat.RGB24, false);
                 normals.SetPixels32(NormalMapGenerator.FromAlbedo(texture.GetPixels32(), texture.width, texture.height));
@@ -321,16 +315,14 @@ namespace TreeWizardDev
                 UnityEngine.Object.DestroyImmediate(texture);
                 UnityEngine.Object.DestroyImmediate(normals);
 
-                ImportTiling(assetPath, false);
-                ImportTiling(normalPath, true);
+                ImportTiling(assetPath, false, species.BarkSize);
+                ImportTiling(normalPath, true, species.BarkSize);
             }
             normal = AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
             return AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
         }
 
-        const int BarkSize = 1024;
-
-        static void ImportTiling(string path, bool normalMap)
+        static void ImportTiling(string path, bool normalMap, int size)
         {
             AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
             var importer = (TextureImporter)AssetImporter.GetAtPath(path);
@@ -339,7 +331,7 @@ namespace TreeWizardDev
             importer.wrapMode = TextureWrapMode.Repeat;
             importer.mipmapEnabled = true;
             importer.anisoLevel = 4;
-            importer.maxTextureSize = BarkSize;
+            importer.maxTextureSize = size;
             importer.SaveAndReimport();
         }
 

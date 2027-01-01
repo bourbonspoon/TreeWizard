@@ -36,6 +36,7 @@ MonoBehaviour:
       crookedness: 0.72
       buttress: 0.88
       ribs: 0.9
+      fuseRoots: 1
       forkChance: 0.7
       segments: 12
     branchLevels:
@@ -72,8 +73,8 @@ MonoBehaviour:
     mesh:
       radialSegments: 28
       minRadialSegments: 5
-      trunkTiles: 3
+      trunkTiles: 4
       fluting: 0.82
-  barkMaterial: {fileID: 2100000, guid: 7add7ba15dbf2407eac4882b09ac96bb, type: 2}
+  barkMaterial: {fileID: 2100000, guid: 9cec943d692c746baa78e2c9c62725ba, type: 2}
   leafMaterial: {fileID: 2100000, guid: 88cc792d76ff34fc9848e58b7ec76e6d, type: 2}
   leafAtlas: {fileID: 11400000, guid: a359a230db5e84df99ec87a36d39c64c, type: 2}

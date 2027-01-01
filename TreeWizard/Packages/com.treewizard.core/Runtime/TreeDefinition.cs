@@ -106,6 +106,9 @@ namespace TreeWizard
         [Tooltip("Carry each primary root up the lower trunk as a tall rib. Needs Buttress above zero. Try 20 or more trunk sides on a large tree.")]
         [Range(0f, 1f)] public float ribs;
 
+        [Tooltip("Join the trunk, buttresses and forks into one surface. Requires Buttress and Ribs above zero. Best with at least 24 trunk sides.")]
+        public bool fuseRoots;
+
         [Tooltip("Chance of a finer, sideways fork on each surface root. Independent of the crown seed.")]
         [Range(0f, 1f)] public float forkChance;
 

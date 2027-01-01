@@ -17,7 +17,15 @@ namespace TreeWizard.Editor.Tests
         {
             var old = Preset("Old Redwood");
             var standard = Preset("Redwood");
-            Assert.AreSame(standard.barkMaterial, old.barkMaterial);
+            Assert.IsFalse(standard.definition.roots.fuseRoots);
+            Assert.IsTrue(old.definition.roots.fuseRoots);
+            Assert.AreNotSame(standard.barkMaterial, old.barkMaterial);
+            var bark = old.barkMaterial.GetTexture("_BaseMap");
+            var normal = old.barkMaterial.GetTexture("_BumpMap");
+            Assert.NotNull(bark);
+            Assert.NotNull(normal);
+            Assert.AreEqual(TextureWrapMode.Repeat, bark.wrapMode);
+            Assert.AreEqual(bark.width, normal.width);
             Assert.AreNotSame(standard.leafAtlas, old.leafAtlas);
             Assert.AreEqual(8, old.leafAtlas.cells.Count);
             Assert.IsTrue(old.leafAtlas.cells.All(c => c.weight > 0f && !c.autumn && c.pivot.y < 0.1f));
@@ -37,6 +45,12 @@ namespace TreeWizard.Editor.Tests
             Assert.AreEqual(0f, level.upsweep);
             var d = Preset("Old Redwood").definition.Clone();
             var panel = new TreeSettingsPanel { Definition = d };
+            var fuse = panel.Query<Toggle>().ToList().Single(t => t.label == "Fuse Roots");
+            Assert.IsTrue(fuse.value);
+            d.roots.fuseRoots = false;
+            panel.Refresh();
+            Assert.IsFalse(fuse.value);
+            Assert.IsFalse(JsonUtility.FromJson<RootSettings>("{\"count\":6}").fuseRoots);
             var controls = panel.Query<Slider>().ToList();
             void Verify(string label, float value)
             {
